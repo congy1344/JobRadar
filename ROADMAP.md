@@ -28,12 +28,13 @@ Mỗi tuần ~30–40 giờ. Đích: project deploy thật + package npm + CV m�
 - [x] Hiển thị điểm khớp + giải thích trên UI
 
 ## Tuần 4 – Chất lượng & deploy
-- [ ] JUnit 5 + Testcontainers (Postgres thật)
-- [ ] Playwright e2e cho luồng chính
-- [ ] Docker Compose cho toàn bộ stack
-- [ ] GitHub Actions CI (build + test)
+- [x] JUnit 5 + Testcontainers (Postgres thật)
+- [x] Playwright e2e cho luồng chính
+- [x] Docker Compose cho toàn bộ stack
+- [x] GitHub Actions CI (build + test)
 - [ ] Deploy
-- [ ] README tiếng Anh + GIF demo
+- [x] README tiếng Anh
+- [ ] GIF demo
 
 ## Tuần 5 – MCP server (TypeScript)
 - [ ] Khởi tạo `mcp-server/` với `@modelcontextprotocol/sdk`

@@ -17,6 +17,12 @@ spring:
     hibernate:
       ddl-auto: validate
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
 jobradar:
   voyage:
     api-key: ${VOYAGE_API_KEY:}

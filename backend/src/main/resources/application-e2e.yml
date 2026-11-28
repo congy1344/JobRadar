@@ -1,0 +1,4 @@
+jobradar:
+  crawl:
+    cron: "-"
+    run-on-startup: false
