@@ -1,0 +1,11 @@
+.env
+target/
+node_modules/
+.next/
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.env.local

@@ -1,0 +1,47 @@
+# Lộ trình 6 tuần
+
+Mỗi tuần ~30–40 giờ. Đích: project deploy thật + package npm + CV mới trước mùa tuyển sau Tết.
+
+## Tuần 1 – Backend Spring Boot 3 + PostgreSQL
+- [x] Khởi tạo `backend/` (Spring Boot 3, Java 21, Flyway, PostgreSQL)
+- [x] Schema: bảng `job` (nguồn lưu ở cột `source`; thêm bảng khi thật sự cần)
+- [x] Crawler Jsoup: TopDev + CareerViet (đọc JSON-LD `JobPosting`). ITviec bị loại vì Cloudflare trả 403 cho bot
+- [x] Chạy theo lịch (`@Scheduled`, 6 giờ/lần), nghỉ 3s trước mỗi request, bỏ qua URL đã có trong DB
+- [ ] Chạy thử crawl thật vào Postgres (cần bật Docker)
+- [x] Chuẩn hoá dữ liệu: lương (min/max VND), cấp bậc (intern/fresher/junior), quận — `crawler/Normalizer`
+- [ ] Khử trùng lặp tin (hiện dùng `url` unique; thêm hash title + company nếu một tin xuất hiện ở nhiều nguồn)
+- [x] REST API: `GET /api/jobs` có filter + phân trang
+
+## Tuần 2 – Frontend Next.js + TypeScript
+- [ ] Khởi tạo `frontend/` (Next.js App Router, TypeScript)
+- [ ] Trang danh sách + chi tiết tin
+- [ ] Bộ lọc: stack, cấp bậc, lương
+- [ ] Geocode địa chỉ bằng OpenStreetMap (Nominatim, cache kết quả, tôn trọng 1 req/s), lọc theo khoảng cách
+- [ ] Đăng nhập + lưu tin
+
+## Tuần 3 – AI
+- [ ] Upload CV PDF, trích text
+- [ ] Bật pgvector, tạo embedding cho JD và CV
+- [ ] Chấm điểm khớp CV–JD (cosine similarity)
+- [ ] LLM giải thích: thiếu kỹ năng gì, gợi ý sửa CV
+- [ ] Hiển thị điểm khớp + giải thích trên UI
+
+## Tuần 4 – Chất lượng & deploy
+- [ ] JUnit 5 + Testcontainers (Postgres thật)
+- [ ] Playwright e2e cho luồng chính
+- [ ] Docker Compose cho toàn bộ stack
+- [ ] GitHub Actions CI (build + test)
+- [ ] Deploy
+- [ ] README tiếng Anh + GIF demo
+
+## Tuần 5 – MCP server (TypeScript)
+- [ ] Khởi tạo `mcp-server/` với `@modelcontextprotocol/sdk`
+- [ ] Tool `search_jobs` (stack, level, salary, location, radius)
+- [ ] Tool `match_cv` (CV text → top jobs + giải thích)
+- [ ] Test với Claude Code
+- [ ] Publish lên npm
+
+## Tuần 6 – Hoàn thiện
+- [ ] Sửa CV, thêm JobRadar vào CV
+- [ ] Viết bài LinkedIn kể quá trình làm
+- [ ] Luyện phỏng vấn: Java OOP, Spring, SQL, JS/TS, giải thích kiến trúc project

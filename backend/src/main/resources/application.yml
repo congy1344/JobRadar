@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: jobradar
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/jobradar}
+    username: ${DB_USER:jobradar}
+    password: ${DB_PASSWORD:jobradar}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+jobradar:
+  crawl:
+    cron: ${CRAWL_CRON:0 0 */6 * * *}   # "-" disables
+    delay-ms: 3000                      # pause before every request to a job board
+    run-on-startup: ${CRAWL_ON_STARTUP:false}
