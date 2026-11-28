@@ -13,12 +13,12 @@ Mỗi tuần ~30–40 giờ. Đích: project deploy thật + package npm + CV m�
 - [x] REST API: `GET /api/jobs` có filter + phân trang
 
 ## Tuần 2 – Frontend Next.js + TypeScript
-- [ ] Khởi tạo `frontend/` (Next.js App Router, TypeScript)
-- [ ] Trang danh sách + chi tiết tin
-- [ ] Bộ lọc: stack, cấp bậc, lương
+- [x] Khởi tạo `frontend/` (Next.js App Router, TypeScript)
+- [x] Trang danh sách + chi tiết tin
+- [x] Bộ lọc: từ khóa (vị trí, công ty), cấp bậc, quận và lương
 - [x] Backend: geocode địa chỉ bằng OpenStreetMap (Nominatim, cache kết quả, tôn trọng 1 req/s), lọc theo khoảng cách
 - [x] Backend: đăng ký, đăng nhập + lưu tin
-- [ ] Frontend: giao diện đăng nhập, lưu tin và lọc theo khoảng cách
+- [x] Frontend: giao diện đăng nhập, lưu tin và lọc theo khoảng cách
 
 ## Tuần 3 – AI
 - [ ] Upload CV PDF, trích text

@@ -1,0 +1,58 @@
+import Link from "next/link";
+import JobCard from "@/components/JobCard";
+import NearMe from "@/components/NearMe";
+import { errorText, levels, searchJobs } from "@/lib/api";
+
+type Params = Record<string, string | string[] | undefined>;
+
+export default async function Home({ searchParams }: { searchParams: Promise<Params> }) {
+  const raw = await searchParams;
+  const query = new URLSearchParams();
+  for (const key of ["q", "level", "district", "salaryMillions", "lat", "lng", "radiusKm", "page"]) {
+    const value = raw[key];
+    if (typeof value === "string" && value.trim()) query.set(key, value.trim());
+  }
+  const apiQuery = new URLSearchParams(query);
+  const minimum = query.get("salaryMillions");
+  apiQuery.delete("salaryMillions");
+  if (minimum) apiQuery.set("minSalary", String(Math.round(Number(minimum) * 1_000_000)));
+  let result;
+  let error;
+  try { result = await searchJobs(apiQuery); }
+  catch (cause) { error = errorText(cause); }
+
+  function pageLink(page: number) {
+    const params = new URLSearchParams(query);
+    params.set("page", String(page));
+    return "/?" + params;
+  }
+  return <>
+    <h1>Tìm việc IT</h1>
+    <div className="search-layout">
+      <form key={query.toString()} className="panel filters" action="/" method="get">
+        <h2>Bộ lọc</h2>
+        <label>Từ khóa<input type="search" name="q" placeholder="Vị trí hoặc công ty" defaultValue={query.get("q") || ""}/></label>
+        <label>Cấp bậc<select name="level" defaultValue={query.get("level") || ""}>
+          <option value="">Tất cả cấp bậc</option>{levels.map(level => <option key={level}>{level}</option>)}
+        </select></label>
+        <label>Quận, huyện<input name="district" defaultValue={query.get("district") || ""} placeholder="Ví dụ: Quận 1"/></label>
+        <label>Lương tối thiểu (triệu đồng)<input name="salaryMillions" type="number" min="0" step="0.000001" defaultValue={minimum || ""}/></label>
+        <NearMe lat={query.get("lat") || ""} lng={query.get("lng") || ""} radius={query.get("radiusKm") || ""}/>
+        <button className="primary">Tìm việc</button><Link href="/">Xóa bộ lọc</Link>
+      </form>
+      <section aria-labelledby="results">
+        <h2 id="results">{result ? `${result.page.totalElements} việc làm` : "Kết quả tìm kiếm"}</h2>
+        {error && <p className="notice" role="alert">{error}</p>}
+        {result && <>
+          {!result.content.length && <p className="notice">Không có việc làm trên trang này. Hãy thử thay đổi bộ lọc.</p>}
+          {result.content.map(job => <JobCard key={job.id} job={job}/>)}
+          {(result.page.totalPages > 1 || result.page.number > 0) && <nav className="pager" aria-label="Phân trang">
+            {result.page.number > 0 && <Link href={pageLink(Math.max(0, Math.min(result.page.number, result.page.totalPages) - 1))}>← Trang trước</Link>}
+            <span>Trang {result.page.number + 1}</span>
+            {result.page.number + 1 < result.page.totalPages && <Link href={pageLink(result.page.number + 1)}>Trang sau →</Link>}
+          </nav>}
+        </>}
+      </section>
+    </div>
+  </>;
+}

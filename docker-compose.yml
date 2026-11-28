@@ -6,7 +6,8 @@ services:
       POSTGRES_USER: ${DB_USER:-jobradar}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-jobradar}
     ports:
-      - "127.0.0.1:5432:5432"   # dev only: reachable from this machine, not the LAN
+      # dev only: reachable from this machine, not the LAN. DB_PORT if 5432 is taken (then set DB_URL to match)
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
