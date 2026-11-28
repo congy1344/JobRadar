@@ -3,6 +3,7 @@ package vn.jobradar.match;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,6 +21,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 import static org.springframework.http.HttpStatus.*;
@@ -30,7 +33,7 @@ class MatchController {
     record CvInfo(String filename, Instant uploadedAt, int chars) {}
     record Match(Job job, int score) {}
     record Ranked(long id, int score) {}
-    record CvText(long id, String text) {}
+    record CvText(long id, String text, java.sql.Timestamp uploadedAt) {}
 
     private final JdbcClient db;
     private final JobRepository jobs;
@@ -54,26 +57,21 @@ class MatchController {
                 .optional().orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Upload a CV first"));
     }
 
+    // No @Transactional: the Voyage call must not hold a DB connection open.
     @PostMapping(value = "/cv", consumes = "multipart/form-data")
-    @Transactional
     public CvInfo upload(@AuthenticationPrincipal Jwt jwt, @RequestParam MultipartFile file) {
         voyage.requireEnabled();
         if (file.getSize() > 5 * 1024 * 1024) throw new ResponseStatusException(PAYLOAD_TOO_LARGE, "Maximum size is 5 MB");
+        long user = Long.parseLong(jwt.getSubject());
         String text;
-        try {
-            var bytes = file.getBytes();
-            if (bytes.length < 4 || bytes[0] != '%' || bytes[1] != 'P' || bytes[2] != 'D' || bytes[3] != 'F')
-                throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE, "Upload a PDF file");
-            try (var pdf = Loader.loadPDF(bytes)) {
-                text = new PDFTextStripper().getText(pdf).replace("\u0000", "").strip();
-            }
+        try (var slot = busy.acquire(user)) {
+            text = pdfText(file.getBytes());
         } catch (IOException e) {
             throw new ResponseStatusException(BAD_REQUEST, "Could not read PDF", e);
         }
         if (text.codePointCount(0, text.length()) < 200)
             throw new ResponseStatusException(UNPROCESSABLE_ENTITY, "scanned PDFs are not supported");
         var embedding = voyage.embed(List.of(Voyage.trim(text, 16000)), "query").getFirst();
-        long user = Long.parseLong(jwt.getSubject());
         db.sql("""
                 insert into cv(user_id, filename, text, embedding) values (?, ?, ?, ?::vector)
                 on conflict (user_id) do update set filename = excluded.filename, text = excluded.text,
@@ -113,23 +111,56 @@ class MatchController {
         return ranks.stream().map(r -> new Match(byId.get(r.id()), r.score())).toList();
     }
 
+    // No transaction or row lock around the Claude call (it can take tens of seconds).
+    // The CV's uploaded_at acts as a version: a result computed for a CV replaced meanwhile is not cached.
     @PostMapping("/matches/{jobId}/explain")
-    @Transactional(rollbackFor = JsonProcessingException.class)
     public CvCoach.Explanation explain(@AuthenticationPrincipal Jwt jwt, @PathVariable long jobId) throws JsonProcessingException {
         voyage.requireEnabled();
         coach.requireEnabled();
         long user = Long.parseLong(jwt.getSubject());
-        // Serialize cache misses with other explanations, CV replacement and deletion for this user.
-        var cv = db.sql("select id, text from cv where user_id = ? for update").param(user)
-                .query((rs, i) -> new CvText(rs.getLong(1), rs.getString(2))).optional()
+        var cv = db.sql("select id, text, uploaded_at from cv where user_id = ?").param(user)
+                .query((rs, i) -> new CvText(rs.getLong(1), rs.getString(2), rs.getTimestamp(3))).optional()
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Upload a CV first"));
         var cached = db.sql("select result::text from match_explanation where cv_id = ? and job_id = ?")
                 .param(cv.id()).param(jobId).query(String.class).optional();
         if (cached.isPresent()) return json.readValue(cached.get(), CvCoach.Explanation.class);
         var job = jobs.findById(jobId).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Job not found"));
-        var result = coach.explain(cv.text(), "Level: " + job.getLevel() + "\n" + JobEmbeddings.jobText(job));
-        db.sql("insert into match_explanation(user_id, job_id, cv_id, result) values (?, ?, ?, ?::jsonb)")
-                .param(user).param(jobId).param(cv.id()).param(json.writeValueAsString(result)).update();
+        CvCoach.Explanation result;
+        try (var slot = busy.acquire(user)) {
+            result = coach.explain(cv.text(), "Level: " + job.getLevel() + "\n" + JobEmbeddings.jobText(job));
+        }
+        db.sql("""
+                insert into match_explanation(user_id, job_id, cv_id, result)
+                select ?, ?, ?, ?::jsonb where exists (select 1 from cv where id = ? and uploaded_at = ?)
+                on conflict do nothing
+                """).param(user).param(jobId).param(cv.id()).param(json.writeValueAsString(result))
+                .param(cv.id()).param(cv.uploadedAt()).update();
         return result;
     }
+
+    /** At most 10 pages, parsed with a temp-file cache so a hostile PDF can't exhaust the heap. */
+    static String pdfText(byte[] bytes) throws IOException {
+        if (bytes.length < 4 || bytes[0] != '%' || bytes[1] != 'P' || bytes[2] != 'D' || bytes[3] != 'F')
+            throw new ResponseStatusException(UNSUPPORTED_MEDIA_TYPE, "Upload a PDF file");
+        try (var pdf = Loader.loadPDF(bytes, "", null, null, MemoryUsageSetting.setupTempFileOnly().streamCache)) {
+            var stripper = new PDFTextStripper();
+            stripper.setEndPage(10); // a CV is 1-3 pages
+            String text = stripper.getText(pdf).replace("\u0000", "").strip();
+            return text.length() > 50_000 ? text.substring(0, 50_000) : text;
+        }
+    }
+
+    /** One slow AI/PDF operation per user at a time; a second concurrent one gets 429. */
+    static final class Busy {
+        private final Set<Long> users = ConcurrentHashMap.newKeySet();
+
+        Slot acquire(long user) {
+            if (!users.add(user)) throw new ResponseStatusException(TOO_MANY_REQUESTS, "Another request is still running");
+            return () -> users.remove(user);
+        }
+
+        interface Slot extends AutoCloseable { @Override void close(); }
+    }
+
+    private final Busy busy = new Busy();
 }
