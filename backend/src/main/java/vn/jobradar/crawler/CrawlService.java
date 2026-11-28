@@ -42,9 +42,10 @@ public class CrawlService {
                     Pattern.compile("/vi/tim-viec-lam/[a-zA-Z0-9.-]+\\.html")));
 
     private static final Logger log = LoggerFactory.getLogger(CrawlService.class);
-    private static final String USER_AGENT = "JobRadarBot/0.1 (personal job search project)";
+    static final String USER_AGENT = "JobRadarBot/0.1 (personal job search project)";
 
     private final JobRepository jobs;
+    private final Geocoder geocoder;
     private final long delayMs;
     private final boolean runOnStartup;
 
@@ -52,10 +53,11 @@ public class CrawlService {
     // ponytail: in-memory, forgotten on restart; persist if restarts get frequent
     private final Set<String> skipped = ConcurrentHashMap.newKeySet();
 
-    public CrawlService(JobRepository jobs,
+    public CrawlService(JobRepository jobs, Geocoder geocoder,
                         @Value("${jobradar.crawl.delay-ms:3000}") long delayMs,
                         @Value("${jobradar.crawl.run-on-startup:false}") boolean runOnStartup) {
         this.jobs = jobs;
+        this.geocoder = geocoder;
         this.delayMs = delayMs;
         this.runOnStartup = runOnStartup;
     }
@@ -91,6 +93,14 @@ public class CrawlService {
             try {
                 var job = JobPostingParser.parse(source.name(), url, fetch(url).parse());
                 if (job.isPresent() && job.get().getLevel() != null) {
+                    try {
+                        geocoder.geocode(job.get());
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        log.warn("Geocoding interrupted for {}", url);
+                    } catch (Exception e) {
+                        log.warn("Geocoding failed for {}: {}", url, e.getMessage());
+                    }
                     jobs.save(job.get());
                     saved++;
                 } else {

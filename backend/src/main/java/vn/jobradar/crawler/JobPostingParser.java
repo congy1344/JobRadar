@@ -10,6 +10,9 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.regex.Pattern;
 
 /**
@@ -54,7 +57,11 @@ public final class JobPostingParser {
         // jobLocation is an object on TopDev, an array on ITviec
         JsonNode loc = n.path("jobLocation");
         if (loc.isArray()) loc = loc.path(0);
-        job.setDistrict(Normalizer.district(text(loc.path("address").path("addressLocality"))));
+        var address = loc.path("address");
+        String locality = text(address.path("addressLocality"));
+        job.setDistrict(Normalizer.district(locality));
+        job.setRegion(text(address.path("addressRegion")));
+        job.setAddress(joinAddress(text(address.path("streetAddress")), locality, job.getRegion()));
 
         var salary = salary(n.path("baseSalary"));
         job.setSalaryMin(salary.min());
@@ -62,6 +69,13 @@ public final class JobPostingParser {
 
         job.setLevel(level(job.getTitle(), n.path("experienceRequirements").path("monthsOfExperience")));
         return job;
+    }
+
+    static String joinAddress(String... parts) {
+        String address = Stream.of(parts).filter(Objects::nonNull)
+                .flatMap(part -> Arrays.stream(part.split(","))).map(String::trim).filter(s -> !s.isEmpty())
+                .distinct().collect(Collectors.joining(", "));
+        return address.isEmpty() ? null : address;
     }
 
     private static Normalizer.Salary salary(JsonNode base) {

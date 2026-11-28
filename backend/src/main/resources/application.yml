@@ -11,6 +11,12 @@ spring:
       ddl-auto: validate
 
 jobradar:
+  jwt:
+    secret: ${JWT_SECRET}
+  cors:
+    origin: ${CORS_ORIGIN:http://localhost:3000}
+  geocoder:
+    base-url: https://nominatim.openstreetmap.org
   crawl:
     cron: ${CRAWL_CRON:0 0 */6 * * *}   # "-" disables
     delay-ms: 3000                      # pause before every request to a job board

@@ -3,12 +3,20 @@ package vn.jobradar.job;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.Optional;
+import java.util.List;
 
 public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificationExecutor<Job> {
 
     Optional<Job> findByUrl(String url);
+
+    @Query(value = """
+            select j.* from saved_job s join job j on j.id = s.job_id
+            where s.user_id = ?1 order by s.saved_at desc, j.id desc
+            """, nativeQuery = true)
+    List<Job> savedBy(long userId);
 
     /** Every filter is optional; null means "don't filter". */
     static Specification<Job> filter(Job.Level level, String district, Long minSalary, String q) {

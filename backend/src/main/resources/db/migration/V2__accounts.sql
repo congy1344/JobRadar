@@ -1,0 +1,13 @@
+CREATE TABLE app_user (
+    id BIGSERIAL PRIMARY KEY,
+    email VARCHAR NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE saved_job (
+    user_id BIGINT NOT NULL REFERENCES app_user ON DELETE CASCADE,
+    job_id BIGINT NOT NULL REFERENCES job ON DELETE CASCADE,
+    saved_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, job_id)
+);

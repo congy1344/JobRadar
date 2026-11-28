@@ -23,8 +23,19 @@ public class JobController {
                             @RequestParam(required = false) String district,
                             @RequestParam(required = false) Long minSalary,
                             @RequestParam(required = false) String q,
+                            @RequestParam(required = false) Double lat,
+                            @RequestParam(required = false) Double lng,
+                            @RequestParam(required = false) Double radiusKm,
                             @PageableDefault(size = 20, sort = "postedAt", direction = Sort.Direction.DESC) Pageable page) {
-        return jobs.findAll(JobRepository.filter(level, district, minSalary, q), page);
+        var filters = JobRepository.filter(level, district, minSalary, q);
+        if (lat != null || lng != null || radiusKm != null) {
+            if (lat == null || lng == null || radiusKm == null || !Double.isFinite(lat) || Math.abs(lat) > 90
+                    || !Double.isFinite(lng) || Math.abs(lng) > 180 || !Double.isFinite(radiusKm) || radiusKm < 0)
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide valid lat, lng and radiusKm together");
+            filters = filters.and((root, query, cb) -> cb.le(cb.function("distance_km", Double.class,
+                    root.get("lat"), root.get("lng"), cb.literal(lat), cb.literal(lng)), radiusKm));
+        }
+        return jobs.findAll(filters, page);
     }
 
     @GetMapping("/{id}")

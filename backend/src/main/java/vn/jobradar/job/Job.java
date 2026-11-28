@@ -28,6 +28,9 @@ public class Job {
     private Long salaryMin;
     private Long salaryMax;
     private String district;
+    private String address;
+    @Transient
+    private String region;
     private Double lat;
     private Double lng;
 
@@ -54,6 +57,11 @@ public class Job {
     public Long getSalaryMax() { return salaryMax; }
     public void setSalaryMax(Long salaryMax) { this.salaryMax = salaryMax; }
     public String getDistrict() { return district; }
+    public String getAddress() { return address; }
+    public void setAddress(String address) { this.address = address; }
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public String getRegion() { return region; }
+    public void setRegion(String region) { this.region = region; }
     public void setDistrict(String district) { this.district = district; }
     public Double getLat() { return lat; }
     public void setLat(Double lat) { this.lat = lat; }

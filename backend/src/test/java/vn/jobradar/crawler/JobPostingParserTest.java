@@ -27,6 +27,7 @@ class JobPostingParserTest {
         assertThat(job.getCompany()).isEqualTo("Globaltech");
         assertThat(job.getSkills()).containsExactly("Python", "NLP", "AI");
         assertThat(job.getDistrict()).isEqualTo("Quận Phú Nhuận");
+        assertThat(job.getAddress()).isEqualTo("., Phường 02, Quận Phú Nhuận, Thành phố Hồ Chí Minh, Hồ Chí Minh");
         assertThat(job.getSalaryMin()).isNull(); // "Negotiable"
         assertThat(job.getSalaryMax()).isNull();
         assertThat(job.getDescription()).isEqualTo("Build & ship APIs.");
@@ -39,9 +40,16 @@ class JobPostingParserTest {
         assertThat(job.getTitle()).isEqualTo("Back End Developer C#");
         assertThat(job.getCompany()).isEqualTo("Persol Career Tech Studio Vietnam");
         assertThat(job.getDistrict()).isEqualTo("Quận 3");
+        assertThat(job.getAddress()).isEqualTo("4th Floor An Phu Plaza, Xuan Hoa Ward, Quận 3, Hồ Chí Minh");
         assertThat(job.getSalaryMin()).isEqualTo(750 * Normalizer.USD_TO_VND);
         assertThat(job.getSalaryMax()).isEqualTo(1750 * Normalizer.USD_TO_VND);
         assertThat(job.getLevel()).isEqualTo(Job.Level.JUNIOR); // 10 months experience
+    }
+
+    @Test
+    void addressSkipsMissingAndRepeatedParts() {
+        assertThat(JobPostingParser.joinAddress(" ", "Hà Nội", "Hà Nội")).isEqualTo("Hà Nội");
+        assertThat(JobPostingParser.joinAddress(null, "", null)).isNull();
     }
 
     @Test
