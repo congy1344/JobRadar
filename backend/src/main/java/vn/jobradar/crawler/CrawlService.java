@@ -10,6 +10,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import vn.jobradar.job.JobRepository;
+import vn.jobradar.match.JobEmbeddings;
 
 import java.io.IOException;
 import java.util.LinkedHashSet;
@@ -46,6 +47,7 @@ public class CrawlService {
 
     private final JobRepository jobs;
     private final Geocoder geocoder;
+    private final JobEmbeddings embeddings;
     private final long delayMs;
     private final boolean runOnStartup;
 
@@ -53,11 +55,12 @@ public class CrawlService {
     // ponytail: in-memory, forgotten on restart; persist if restarts get frequent
     private final Set<String> skipped = ConcurrentHashMap.newKeySet();
 
-    public CrawlService(JobRepository jobs, Geocoder geocoder,
+    public CrawlService(JobRepository jobs, Geocoder geocoder, JobEmbeddings embeddings,
                         @Value("${jobradar.crawl.delay-ms:3000}") long delayMs,
                         @Value("${jobradar.crawl.run-on-startup:false}") boolean runOnStartup) {
         this.jobs = jobs;
         this.geocoder = geocoder;
+        this.embeddings = embeddings;
         this.delayMs = delayMs;
         this.runOnStartup = runOnStartup;
     }
@@ -101,7 +104,7 @@ public class CrawlService {
                     } catch (Exception e) {
                         log.warn("Geocoding failed for {}: {}", url, e.getMessage());
                     }
-                    jobs.save(job.get());
+                    embeddings.embed(List.of(jobs.save(job.get())));
                     saved++;
                 } else {
                     skipped.add(url);

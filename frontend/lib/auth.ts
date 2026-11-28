@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
 import { ApiError } from "./api";
 
 const key = "jobradar.token";
@@ -22,6 +23,15 @@ function subscribe(callback: () => void) {
 }
 
 export const useToken = () => useSyncExternalStore(subscribe, readToken, () => undefined);
+
+export function useRequiredToken() {
+  const token = useToken();
+  const router = useRouter();
+  useEffect(() => {
+    if (token === null) router.replace("/login");
+  }, [router, token]);
+  return token;
+}
 
 export function expireSession(error: unknown, token: string) {
   if (error instanceof ApiError && error.status === 401 && token === readToken()) setToken(null);

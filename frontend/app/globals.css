@@ -47,6 +47,7 @@ button:disabled { opacity: .65; cursor: wait; }
 .card { margin-bottom: 12px; overflow-wrap: anywhere; }
 .row { justify-content: space-between; gap: 6px; }
 .salary { color: var(--teal); }
+.match-score { background: #eaf2ec; color: var(--teal); border-radius: 5px; padding: 3px 9px; }
 .skills { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
 .skills li { background: #eaf2ec; color: #294c43; padding: 3px 9px; border-radius: 5px; font-size: .85rem; }
 .card small { display: block; margin-top: 12px; }

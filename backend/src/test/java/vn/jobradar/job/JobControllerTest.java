@@ -25,7 +25,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = {"jobradar.jwt.secret=test-only-secret-at-least-32-bytes", "jobradar.crawl.cron=-"})
+@SpringBootTest(properties = {"jobradar.jwt.secret=test-only-secret-at-least-32-bytes", "jobradar.crawl.cron=-",
+        "jobradar.crawl.run-on-startup=false", "jobradar.voyage.api-key=", "jobradar.anthropic.api-key="})
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
 class JobControllerTest {

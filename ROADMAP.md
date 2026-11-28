@@ -21,11 +21,11 @@ Mỗi tuần ~30–40 giờ. Đích: project deploy thật + package npm + CV m�
 - [x] Frontend: giao diện đăng nhập, lưu tin và lọc theo khoảng cách
 
 ## Tuần 3 – AI
-- [ ] Upload CV PDF, trích text
-- [ ] Bật pgvector, tạo embedding cho JD và CV
-- [ ] Chấm điểm khớp CV–JD (cosine similarity)
-- [ ] LLM giải thích: thiếu kỹ năng gì, gợi ý sửa CV
-- [ ] Hiển thị điểm khớp + giải thích trên UI
+- [x] Upload CV PDF, trích text
+- [x] Bật pgvector, tạo embedding cho JD và CV
+- [x] Chấm điểm khớp CV–JD (cosine similarity)
+- [x] LLM giải thích: thiếu kỹ năng gì, gợi ý sửa CV
+- [x] Hiển thị điểm khớp + giải thích trên UI
 
 ## Tuần 4 – Chất lượng & deploy
 - [ ] JUnit 5 + Testcontainers (Postgres thật)

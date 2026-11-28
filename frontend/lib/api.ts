@@ -30,6 +30,15 @@ export class ApiError extends Error {
 }
 
 export function errorText(error: unknown) {
+  if (error instanceof ApiError) {
+    switch (error.status) {
+      case 413: return "Tệp vượt quá giới hạn 5 MB.";
+      case 415: return "Vui lòng chọn tệp PDF.";
+      case 422: return "CV cần ít nhất 200 ký tự văn bản. Hệ thống chưa hỗ trợ PDF dạng ảnh quét.";
+      case 502: return "Dịch vụ AI chưa xử lý được yêu cầu. Vui lòng thử lại.";
+      case 503: return "Tính năng AI chưa được cấu hình.";
+    }
+  }
   if (error instanceof ApiError && error.status === 400) return "Thông tin chưa hợp lệ. Vui lòng kiểm tra lại.";
   return "Chưa thể tải dữ liệu. Vui lòng kiểm tra kết nối và thử lại.";
 }
@@ -49,6 +58,30 @@ async function json<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 const bearer = (token: string) => ({ Authorization: "Bearer " + token });
+
+export interface CvInfo { filename: string; uploadedAt: string; chars: number }
+export interface Match { job: Job; score: number }
+export interface Explanation {
+  score: number;
+  matchedSkills: string[];
+  missingSkills: string[];
+  cvSuggestions: string[];
+  summary: string;
+}
+
+export const getCv = (token: string) => json<CvInfo>("/me/cv", { headers: bearer(token) });
+export const deleteCv = (token: string) => request("/me/cv", { method: "DELETE", headers: bearer(token) });
+export function uploadCv(token: string, file: File) {
+  const body = new FormData();
+  body.append("file", file);
+  return json<CvInfo>("/me/cv", {
+    method: "POST", headers: bearer(token), body, signal: AbortSignal.timeout(90000),
+  });
+}
+export const getMatches = (token: string, level: string) => json<Match[]>(
+  "/me/matches" + (level ? "?level=" + encodeURIComponent(level) : ""), { headers: bearer(token) });
+export const explainMatch = (token: string, id: number) => json<Explanation>(
+  "/me/matches/" + id + "/explain", { method: "POST", headers: bearer(token), signal: AbortSignal.timeout(600000) });
 
 export const searchJobs = (query: URLSearchParams) => json<JobPage>("/jobs?" + query);
 export const getJob = (id: string) => json<Job>("/jobs/" + encodeURIComponent(id));

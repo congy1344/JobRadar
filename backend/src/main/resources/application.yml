@@ -1,4 +1,11 @@
 spring:
+  mvc:
+    problemdetails:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
   application:
     name: jobradar
   datasource:
@@ -11,6 +18,14 @@ spring:
       ddl-auto: validate
 
 jobradar:
+  voyage:
+    api-key: ${VOYAGE_API_KEY:}
+    model: voyage-3.5
+    base-url: https://api.voyageai.com
+    backfill-cron: ${EMBEDDING_BACKFILL_CRON:0 */30 * * * *}
+  anthropic:
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: claude-opus-5-5
   jwt:
     secret: ${JWT_SECRET}
   cors:

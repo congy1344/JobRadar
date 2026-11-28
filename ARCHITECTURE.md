@@ -18,7 +18,7 @@
   - Sources: TopDev, CareerViet. ITviec was dropped: Cloudflare returns 403 to automated clients and we don't work around bot protection.
 - **Normalizer**: salary text → `salary_min`/`salary_max` (VND), title → `level`, address → `district` + lat/lng.
 - **API**: public job search and account registration/login. Private endpoints accept a seven-day HS256 Bearer JWT. Set `JWT_SECRET` to a random secret of at least 32 UTF-8 bytes. Browser CORS origin defaults to `http://localhost:3000` (`jobradar.cors.origin`).
-- **Matching**: embed JD at ingest, embed CV at upload, rank by cosine distance in pgvector, then call the LLM only for the top N to explain gaps.
+- **Matching**: Voyage embeds job descriptions at ingest and up to 64 outstanding jobs every 30 minutes. Set `EMBEDDING_BACKFILL_CRON=-` to disable the scheduled batch. PDFBox extracts CV text at upload. Voyage embeds the first 16,000 characters as a query and the first 8,000 characters of each job as a document. Both use 1,024 dimensions. PostgreSQL ranks embedded jobs by cosine distance, optionally filtered by level.
 
 ### Frontend (`frontend/`, Next.js + TypeScript)
 Talks to the backend over REST only. No direct DB access.
@@ -35,6 +35,10 @@ Thin wrapper over the REST API. Configured by `JOBRADAR_API_URL`. No business lo
 | POST `/api/auth/register` | Email and password (at least eight characters, at most 72 UTF-8 bytes). Returns a token, or 409 for an existing email. |
 | POST `/api/auth/login` | Email and password. Returns a token, or 401 for invalid credentials. |
 | GET `/api/me` | Current user's id and email. |
+| POST `/api/me/cv` | Upload or replace the current CV via multipart field `file`. Accepts PDFs up to 5 MB with at least 200 extracted characters. Returns CV metadata. |
+| GET / DELETE `/api/me/cv` | Read filename, upload time and character count, or delete the CV and its explanations. GET returns 404 for a missing CV. |
+| GET `/api/me/matches` | Ranked job and rounded cosine similarity percentage. Optional `level` and `limit` (default 20, maximum 50). Returns 404 for a missing CV. |
+| POST `/api/me/matches/{jobId}/explain` | Vietnamese coaching feedback for the current CV and selected job. Returns the cached JSON on repeat requests. |
 | GET `/api/me/saved-jobs` | Current user's saved jobs, newest save first. |
 | PUT / DELETE `/api/me/saved-jobs/{jobId}` | Save or remove a job idempotently (204). Saving a missing job returns 404. |
 
@@ -42,12 +46,15 @@ Thin wrapper over the REST API. Configured by `JOBRADAR_API_URL`. No business lo
 
 | Table        | Key columns |
 |--------------|-------------|
-| `job`        | id, source, url (unique), title, company, level, salary_min, salary_max, address, district, lat, lng, skills[], description, posted_at, crawled_at |
+| `job`        | id, source, url (unique), title, company, level, salary_min, salary_max, address, district, lat, lng, skills[], description, posted_at, crawled_at, embedding (HNSW cosine index) |
+| `cv` | id, user_id (unique), filename, extracted text, embedding, uploaded_at. Deleting the user removes the CV. |
+| `match_explanation` | user_id, cv_id and job_id (composite primary key on cv_id and job_id), result (JSONB), created_at. Foreign keys cascade on delete. |
 | `app_user`   | id, email (unique, lowercase), password_hash (BCrypt), created_at |
 | `saved_job`  | user_id and job_id (composite primary key, cascading foreign keys), saved_at |
 | `geocode_cache` | query (primary key), lat, lng, created_at. Null coordinates record a permanent miss for that query. |
 
 ## Decisions
 - **pgvector over a separate vector DB**: one database to run and back up; data volume is small.
-- **LLM only on top-N matches**: embeddings rank cheaply, LLM cost stays bounded.
+- **On-demand explanations**: selecting “Giải thích” sends the CV text and job description to Claude. A row lock on the CV serializes cache misses and CV replacement. Successful explanations are cached until replacement or deletion. Refusals return 502 and leave the cache empty.
+- **Optional providers**: an empty `VOYAGE_API_KEY` disables embedding, CV upload and matching. An empty `ANTHROPIC_API_KEY` disables explanations. Disabled endpoints return 503. Users can still inspect or delete their stored CV.
 - **Geocode at ingest, cached**: each new job uses its first listed address, then district and region if the full-address lookup finds nothing. One crawler process serializes requests to Nominatim with a one-second pause. HTTP failures leave the query uncached and the job is saved without coordinates.
