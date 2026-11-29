@@ -28,10 +28,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
   }
   return <>
     <div className="hero">
-      <div><h1>Tìm việc IT</h1>
-        <p className="readout" id="results">{result ? `${result.page.totalElements} việc làm` : "Kết quả tìm kiếm"}</p>
-      </div>
-      <div className="scope" aria-hidden="true"><i className="radar"/></div>
+      <h1>Tìm việc IT</h1>
+      <p className="readout" id="results">{result ? `${result.page.totalElements} việc làm` : "Kết quả tìm kiếm"}</p>
     </div>
     <div className="search-layout">
       <form key={query.toString()} className="panel filters" action="/" method="get">

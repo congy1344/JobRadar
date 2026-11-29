@@ -8,8 +8,8 @@ import { date } from "@/lib/format";
 
 export default function CvPage() {
   const token = useRequiredToken();
-  return <><h1>CV của tôi</h1>{token ? <CvForm key={token} token={token}/>
-    : <p role="status">Đang kiểm tra tài khoản…</p>}</>;
+  return <section className="panel workspace"><h1>CV của tôi</h1>{token ? <CvForm key={token} token={token}/>
+    : <p role="status">Đang kiểm tra tài khoản…</p>}</section>;
 }
 
 function CvForm({ token }: { token: string }) {
@@ -51,14 +51,14 @@ function CvForm({ token }: { token: string }) {
     finally { setBusy(false); }
   }
 
-  return <div className="detail">
-    {cv && <section className="card"><h2>{cv.filename}</h2>
+  return <div className="stack">
+    {cv && <section><h2>{cv.filename}</h2>
       <p>Tải lên ngày {date(cv.uploadedAt)} · {cv.chars.toLocaleString("vi-VN")} ký tự</p>
       <div className="actions"><Link href="/matches">Xem việc phù hợp</Link>
         <button disabled={busy} onClick={remove}>Xóa CV</button></div></section>}
     {cv === null && <p>Bạn chưa có CV.</p>}
     {cv === undefined && !error && <p role="status">Đang tải CV…</p>}
-    <form className="panel filters" onSubmit={upload}>
+    <form className="stack" onSubmit={upload}>
       <label>{cv ? "Chọn CV thay thế" : "Chọn CV để tải lên"} (PDF, tối đa 5 MB)
         <input type="file" name="file" accept="application/pdf" required disabled={busy}/></label>
       <button className="primary" disabled={busy || cv === undefined}>{busy ? "Đang xử lý…" : "Tải CV lên"}</button>

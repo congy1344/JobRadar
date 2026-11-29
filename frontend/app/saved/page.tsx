@@ -13,7 +13,7 @@ export default function SavedPage() {
   useEffect(() => {
     if (token === null) router.replace("/login");
   }, [router, token]);
-  return <><h1>Tin đã lưu</h1>{token ? <SavedList key={token} token={token}/> : <p>Đang kiểm tra tài khoản…</p>}</>;
+  return <section className="panel workspace"><h1>Tin đã lưu</h1>{token ? <SavedList key={token} token={token}/> : <p>Đang kiểm tra tài khoản…</p>}</section>;
 }
 
 function SavedList({ token }: { token: string }) {

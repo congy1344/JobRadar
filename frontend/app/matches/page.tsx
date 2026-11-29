@@ -46,18 +46,21 @@ function MatchCard({ match: { job, score }, token }: { match: Match; token: stri
     catch (cause) { expireSession(cause, token); setError(errorText(cause)); }
     finally { setBusy(false); }
   }
-  return <article className="card"><div className="row"><span>{job.company}</span>
-    <strong className="match-score">{score}% khớp</strong></div>
-    <h3><Link href={`/jobs/${job.id}`}>{job.title}</Link></h3>
-    {!result && <button onClick={explain} disabled={busy} aria-label={`Giải thích độ phù hợp với ${job.title}`}>
-      {busy ? "Đang phân tích…" : "Giải thích"}</button>}
-    {error && <p role="alert">{error}</p>}
-    <div aria-live="polite">{result && <>
-      <p>{result.summary}</p>
-      <Details title="Kỹ năng phù hợp" items={result.matchedSkills}/>
-      <Details title="Kỹ năng còn thiếu" items={result.missingSkills}/>
-      <Details title="Gợi ý chỉnh sửa CV" items={result.cvSuggestions}/>
-    </>}</div>
+  return <article className="match">
+    <div className="tile match-score"><strong>{score}%</strong> khớp</div>
+    <div className="glass tile"><p className="company">{job.company}</p>
+      <h3><Link href={`/jobs/${job.id}`}>{job.title}</Link></h3></div>
+    <div className="glass tile explanation">
+      {!result && <button onClick={explain} disabled={busy} aria-label={`Giải thích độ phù hợp với ${job.title}`}>
+        {busy ? "Đang phân tích…" : "Giải thích"}</button>}
+      {error && <p role="alert">{error}</p>}
+      <div aria-live="polite">{result && <>
+        <p>{result.summary}</p>
+        <Details title="Kỹ năng phù hợp" items={result.matchedSkills}/>
+        <Details title="Kỹ năng còn thiếu" items={result.missingSkills}/>
+        <Details title="Gợi ý chỉnh sửa CV" items={result.cvSuggestions}/>
+      </>}</div>
+    </div>
   </article>;
 }
 

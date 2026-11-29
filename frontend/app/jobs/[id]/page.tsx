@@ -14,20 +14,34 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
     if (error instanceof ApiError && [400, 404].includes(error.status)) notFound();
     return <><h1>Chi tiết việc làm</h1><p className="notice" role="alert">{errorText(error)}</p></>;
   }
-  const fields = [
-    ["Cấp bậc", job.level], ["Mức lương", salary(job)], ["Quận, huyện", job.district],
-    ["Địa chỉ", job.address], ["Tọa độ", job.lat !== null && job.lng !== null ? `${job.lat}, ${job.lng}` : null],
-    ["Nguồn tin", job.source], ["Ngày đăng", date(job.postedAt)], ["Ngày thu thập", date(job.crawledAt)],
-  ];
-  return <article className="detail">
-    <Link href="/">← Tìm việc IT</Link>
-    <h1>{job.title}</h1><p className="company">{job.company || "Chưa rõ công ty"}</p>
-    <div className="actions">
-      {/^https?:\/\//i.test(job.url) && <a className="primary" href={job.url} target="_blank" rel="noopener noreferrer">Xem tin gốc ↗</a>}
-      <SaveButton id={job.id}/>
+  return <article>
+    <Link className="back" href="/">← Tìm việc IT</Link>
+    <div className="bento">
+      <section className="glass tile overview">
+        <p className="company">{job.company || "Chưa rõ công ty"}</p>
+        <h1>{job.title}</h1>
+        <h2>Kỹ năng</h2>{job.skills.length ? <Skills skills={job.skills}/> : <p>Chưa cập nhật</p>}
+      </section>
+      <dl className="tile location">
+        <div><dt>Quận, huyện</dt><dd>{job.district || "Chưa cập nhật"}</dd></div>
+        <div><dt>Địa chỉ</dt><dd>{job.address || "Chưa cập nhật"}</dd></div>
+        <div><dt>Tọa độ</dt><dd>{job.lat !== null && job.lng !== null ? `${job.lat}, ${job.lng}` : "Chưa cập nhật"}</dd></div>
+      </dl>
+      <dl className="tile compensation"><dt>Mức lương</dt><dd>{salary(job)}</dd></dl>
+      <dl className="glass tile"><dt>Cấp bậc</dt><dd>{job.level || "Chưa cập nhật"}</dd></dl>
+      <div className="glass tile publication">
+        <dl>
+          <div><dt>Nguồn tin</dt><dd>{job.source || "Chưa cập nhật"}</dd></div>
+          <div><dt>Ngày đăng</dt><dd>{date(job.postedAt)}</dd></div>
+          <div><dt>Ngày thu thập</dt><dd>{date(job.crawledAt)}</dd></div>
+        </dl>
+        <div className="actions">
+          {/^https?:\/\//i.test(job.url) && <a className="primary" href={job.url} target="_blank" rel="noopener noreferrer">Xem tin gốc ↗</a>}
+          <SaveButton id={job.id}/>
+        </div>
+      </div>
+      <section className="glass tile description"><h2>Mô tả công việc</h2>
+        <p>{job.description || "Chưa có mô tả."}</p></section>
     </div>
-    <dl>{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "Chưa cập nhật"}</dd></div>)}</dl>
-    <h2>Kỹ năng</h2>{job.skills.length ? <Skills skills={job.skills}/> : <p>Chưa cập nhật</p>}
-    <h2>Mô tả công việc</h2><p className="description">{job.description || "Chưa có mô tả."}</p>
   </article>;
 }
