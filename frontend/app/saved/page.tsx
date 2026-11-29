@@ -29,5 +29,5 @@ function SavedList({ token }: { token: string }) {
   if (error) return <p className="notice" role="alert">{error}</p>;
   if (!jobs) return <p role="status">Đang tải tin đã lưu…</p>;
   if (!jobs.length) return <p className="notice">Bạn chưa lưu việc làm nào. <Link href="/">Tìm việc IT</Link></p>;
-  return <section><h2>{jobs.length} việc làm</h2>{jobs.map(job => <JobCard job={job} key={job.id}/>)}</section>;
+  return <section><h2>{jobs.length} việc làm</h2>{jobs.map((job, index) => <JobCard index={index} job={job} key={job.id}/>)}</section>;
 }

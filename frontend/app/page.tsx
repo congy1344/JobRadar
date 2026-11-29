@@ -47,7 +47,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
         {error && <p className="notice" role="alert">{error}</p>}
         {result && <>
           {!result.content.length && <p className="notice">Không có việc làm trên trang này. Hãy thử thay đổi bộ lọc.</p>}
-          {result.content.map(job => <JobCard key={job.id} job={job}/>)}
+          {result.content.map((job, index) => <JobCard index={index} key={job.id} job={job}/>)}
           {(result.page.totalPages > 1 || result.page.number > 0) && <nav className="pager" aria-label="Phân trang">
             {result.page.number > 0 && <Link href={pageLink(Math.max(0, Math.min(result.page.number, result.page.totalPages) - 1))}>← Trang trước</Link>}
             <span>Trang {result.page.number + 1}</span>

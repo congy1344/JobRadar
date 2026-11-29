@@ -28,7 +28,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
         <div><dt>Tọa độ</dt><dd>{job.lat !== null && job.lng !== null ? `${job.lat}, ${job.lng}` : "Chưa cập nhật"}</dd></div>
       </dl>
       <dl className="tile compensation"><dt>Mức lương</dt><dd>{salary(job)}</dd></dl>
-      <dl className="glass tile"><dt>Cấp bậc</dt><dd>{job.level || "Chưa cập nhật"}</dd></dl>
+      <dl className="glass tile" data-level={job.level ?? "UNKNOWN"}><dt>Cấp bậc</dt><dd className="level" data-level={job.level ?? "UNKNOWN"}>{job.level || "Chưa cập nhật"}</dd></dl>
       <div className="glass tile publication">
         <dl>
           <div><dt>Nguồn tin</dt><dd>{job.source || "Chưa cập nhật"}</dd></div>
