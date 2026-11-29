@@ -28,25 +28,21 @@ body::before {
     radial-gradient(ellipse at 10% 29%, #7fe3c4, transparent 45%),
     radial-gradient(ellipse at 82% 4%, #b9a7ff, transparent 48%),
     radial-gradient(ellipse at 85% 88%, #a9d4ff, transparent 43%);
-  will-change: transform;
-  transform: translate3d(0,0,0) scale(1.12);
-  animation: drift 48s ease-in-out infinite alternate;
 }
-@keyframes drift { to { transform: translate3d(-2%, 3%, 0) scale(1.18); } }
 .glass, .tile, .panel, .notice {
   background: rgba(255, 255, 255, .62);
   border: 1px solid rgba(255, 255, 255, .7);
   box-shadow: var(--highlight), var(--shadow);
 }
-header.glass, .panel:is(.filters, .auth), .search-layout > label.panel {
+header.glass {
   background: rgba(255, 255, 255, .92);
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   @media (prefers-reduced-transparency: no-preference) {
-    header.glass, .panel:is(.filters, .auth), .search-layout > label.panel {
+    header.glass {
       background: rgba(255, 255, 255, .45);
-      -webkit-backdrop-filter: blur(16px) saturate(160%);
-      backdrop-filter: blur(16px) saturate(160%);
+      -webkit-backdrop-filter: blur(12px) saturate(150%);
+      backdrop-filter: blur(12px) saturate(150%);
     }
   }
 }
@@ -90,9 +86,30 @@ input, select, button, .primary {
 }
 input, select { min-width: 0; width: 100%; padding: 10px 12px; background: rgba(255,255,255,.7); font-weight: 400; border-radius: 12px; }
 select { border-radius: 99px; padding-inline: 16px; }
+.filters input:not([type=radio]) { height: 44px; }
+.filters input:not([type=radio]):is(:hover, :focus-visible) { background-color: white; border-color: #718c84; }
 input::placeholder, small, dt, .company, .card-meta, .card footer { color: var(--secondary); }
 fieldset { margin: 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); min-width: 0; gap: 10px; }
 legend { padding: 0 8px 0 0; }
+.level-filter { border: 0; padding: 6px 0 0; container-type: inline-size; }
+.level-track {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px; padding: 4px; border-radius: 26px; border: 1px solid var(--line);
+  background: rgba(255,255,255,.45); box-shadow: var(--highlight);
+}
+.level-track label { position: relative; }
+@container (min-width: 19rem) {
+  .level-track { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.level-track input { position: absolute; inset: 0; z-index: 1; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.level-track span {
+  display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px;
+  border-radius: 99px; background-color: transparent; color: var(--secondary);
+}
+.level-track input:hover + span { background-color: rgba(255,255,255,.6); }
+.level-track input:checked + span { background-color: white; color: var(--level-ink); box-shadow: 0 2px 6px #283c5a26; }
+.level-track span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.level-track input:focus-visible + span { outline: 3px solid #2f6bff; outline-offset: 1px; }
 fieldset span:empty, .stack > p:empty { display: none; }
 button, .primary { padding: 9px 18px; border-radius: 99px; cursor: pointer; font-weight: 600; text-decoration: none; }
 button { background: rgba(255,255,255,.72); }
@@ -105,7 +122,6 @@ button:disabled { cursor: wait; opacity: .65; }
 .card-body {
   position: relative; flex: 1; min-width: 0; padding: 16px; border-radius: inherit;
   display: flex; flex-direction: column; gap: 8px; overflow: clip;
-  content-visibility: auto; contain-intrinsic-block-size: auto 180px;
 }
 .card::after, .card-body::before {
   content: ""; position: absolute; pointer-events: none;
@@ -115,11 +131,11 @@ button:disabled { cursor: wait; opacity: .65; }
   box-shadow: 0 14px 36px rgba(40,60,90,.18); opacity: 0;
 }
 .card-body::before {
-  inset: 0; background: linear-gradient(115deg, transparent 32%, #ffffff55 50%, transparent 68%);
+  inset: 0; background: linear-gradient(115deg, transparent 32%, #ffffff29 50%, transparent 68%);
   transform: translateX(-100%);
 }
 @media (prefers-reduced-motion: no-preference) {
-  main { animation: rise 340ms var(--ease-out); --rise: 8px; }
+  main { animation: fade-in 340ms var(--ease-out); }
   .card, .bento > .tile {
     --rise: 10px;
     animation: rise 350ms var(--ease-out) backwards;
@@ -130,15 +146,21 @@ button:disabled { cursor: wait; opacity: .65; }
   .bento > :nth-child(4) { --i: 3; }
   .bento > :nth-child(5) { --i: 4; }
   .bento > :nth-child(6) { --i: 5; }
-  .card, button, .primary, nav a { transition: transform 180ms var(--ease-out); }
+  button, .primary, nav a, input:not([type=radio]), .level-track span, .skills li, .level {
+    transition-property: background-color, color, border-color, box-shadow, transform;
+    transition-duration: 180ms;
+    transition-timing-function: var(--ease-out);
+  }
+  .card { transition: transform 180ms var(--ease-out); }
   .card::after { transition: opacity 180ms var(--ease-out); }
-  button:enabled:active, a.primary:active, nav a:active { transform: scale(.97); }
-  @media (hover: hover) {
+  button:enabled:active, a.primary:active, nav a:active, .level-track input:active + span { transform: scale(.97); }
+  @media (hover: hover) and (pointer: fine) {
     .card:hover { transform: translateY(-3px); }
     .card:hover::after { opacity: 1; }
-    .card:hover .card-body::before { animation: sweep 420ms var(--ease-out); }
+    .card:hover .card-body::before { animation: sweep 600ms var(--ease-out); }
   }
 }
+@keyframes fade-in { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; translate: 0 var(--rise); } }
 @keyframes sweep { to { transform: translateX(100%); } }
 .search-layout section[aria-labelledby] { display: grid; gap: 14px; }
@@ -206,10 +228,6 @@ dd { margin-top: 4px; }
   .bento { grid-template-columns: minmax(0,1fr); }
   .overview, .location { grid-area: auto; }
   .hero { gap: 12px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  body::before { animation: none; }
-  body::before { will-change: auto; }
 }
 
 .skeleton { position: relative; overflow: hidden; min-height: 180px; border-radius: 24px; }

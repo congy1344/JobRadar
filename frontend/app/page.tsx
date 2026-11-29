@@ -13,6 +13,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
     if (typeof value === "string" && value.trim()) query.set(key, value.trim());
   }
   const apiQuery = new URLSearchParams(query);
+  const selectedLevel = levels.find(level => level === query.get("level")) ?? "";
   const minimum = query.get("salaryMillions");
   apiQuery.delete("salaryMillions");
   if (minimum) apiQuery.set("minSalary", String(Math.round(Number(minimum) * 1_000_000)));
@@ -35,9 +36,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
       <form key={query.toString()} className="panel filters" action="/" method="get">
         <h2>Bộ lọc</h2>
         <label>Từ khóa<input type="search" name="q" placeholder="Vị trí hoặc công ty" defaultValue={query.get("q") || ""}/></label>
-        <label>Cấp bậc<select name="level" defaultValue={query.get("level") || ""}>
-          <option value="">Tất cả cấp bậc</option>{levels.map(level => <option key={level}>{level}</option>)}
-        </select></label>
+        <fieldset className="level-filter">
+          <legend>Cấp bậc</legend>
+          <div className="level-track">
+            {["", ...levels].map(level => <label key={level}>
+              <input type="radio" name="level" value={level} defaultChecked={level === selectedLevel}/>
+              <span data-level={level}>{level ? level[0] + level.slice(1).toLowerCase() : "Tất cả"}</span>
+            </label>)}
+          </div>
+        </fieldset>
         <label>Quận, huyện<input name="district" defaultValue={query.get("district") || ""} placeholder="Ví dụ: Quận 1"/></label>
         <label>Lương tối thiểu (triệu đồng)<input name="salaryMillions" type="number" min="0" step="0.000001" defaultValue={minimum || ""}/></label>
         <NearMe lat={query.get("lat") || ""} lng={query.get("lng") || ""} radius={query.get("radiusKm") || ""}/>

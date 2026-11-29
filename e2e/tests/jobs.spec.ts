@@ -10,7 +10,7 @@ test("home lists the three jobs and filters by level", async ({ page }) => {
   for (const name of [intern, "Frontend Fresher", "Junior QA Engineer"]) {
     await expect(jobs.getByRole("link", { name })).toBeVisible();
   }
-  await page.getByLabel("Cấp bậc").selectOption("INTERN");
+  await page.getByRole("radio", { name: "Intern" }).check();
   await page.getByRole("button", { name: "Tìm việc", exact: true }).click();
   await expect(page).toHaveURL(url => url.searchParams.get("level") === "INTERN");
   await expect(jobs).toHaveCount(1);
