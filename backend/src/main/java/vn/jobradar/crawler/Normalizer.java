@@ -3,6 +3,8 @@ package vn.jobradar.crawler;
 import vn.jobradar.job.Job;
 
 import java.text.Normalizer.Form;
+import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 
 /** Turns raw job-board text into the normalized fields stored on {@link Job}. */
@@ -19,6 +21,24 @@ public final class Normalizer {
     private static final Pattern DISTRICT_NUM = Pattern.compile("(?:quan|q\\.?|district)\\s*(\\d{1,2})\\b");
 
     private Normalizer() {}
+
+    private static final Pattern IT_KEYWORD = Pattern.compile("(?<!\\w)(?:developer|phan mem|software|lap trinh|"
+            + "cong nghe thong tin|cntt|it|tester|qa|qc|devops|data|ai|ml|front[ -]?end|back[ -]?end|full[ -]?stack|"
+            + "mobile|android|ios|java|python|javascript|typescript|react(?:js)?|node(?:js)?|\\.net|c#|c\\+\\+|"
+            + "php|golang|sql|cloud|aws|azure|security|pentest|network|mang|ba|business analyst|ui/ux|embedded|firmware|game)(?!\\w)");
+
+    // Match a whole keyword in the title or a skill; the standalone board tag "IT Infrastructure" also labels ELV installers.
+    public static boolean isIt(String title, List<String> skills) {
+        if (title != null && IT_KEYWORD.matcher(fold(title)).find()) return true;
+        if (skills != null) {
+            for (String skill : skills) {
+                if (skill == null) continue;
+                String normalized = fold(skill).strip();
+                if (!normalized.equals("it infrastructure") && IT_KEYWORD.matcher(normalized).find()) return true;
+            }
+        }
+        return false;
+    }
 
     /**
      * "10 - 15 triệu", "Up to 20M", "Từ 8 triệu", "$500 - $1,000", "Thỏa thuận" → VND range.
@@ -66,6 +86,6 @@ public final class Normalizer {
         return java.text.Normalizer.normalize(s, Form.NFD)
                 .replaceAll("\\p{M}", "")
                 .replace('đ', 'd').replace('Đ', 'd')
-                .toLowerCase();
+                .toLowerCase(Locale.ROOT);
     }
 }

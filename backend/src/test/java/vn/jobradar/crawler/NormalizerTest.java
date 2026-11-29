@@ -4,9 +4,28 @@ import org.junit.jupiter.api.Test;
 import vn.jobradar.crawler.Normalizer.Salary;
 import vn.jobradar.job.Job.Level;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 class NormalizerTest {
+
+    @Test
+    void recognisesItTitlesAndSpecificSkills() {
+        for (String title : List.of("Java Intern", "Thực tập sinh ReactJS", "Kỹ sư công nghệ thông tin", "QC Tester",
+                "Fresher .NET", "C# Intern", "C++ Intern", "IT Infrastructure Intern")) {
+            assertThat(Normalizer.isIt(title, List.of())).as(title).isTrue();
+        }
+        assertThat(Normalizer.isIt("Thực tập sinh", List.of("IT Infrastructure", "SQL"))).isTrue();
+    }
+
+    @Test
+    void rejectsUnrelatedFeaturedJobsAndPartialWords() {
+        assertThat(Normalizer.isIt("NHÂN VIÊN THI CÔNG ĐIỆN NHẸ ELV", List.of("IT Infrastructure"))).isFalse();
+        for (String title : List.of("CHUYÊN VIÊN KẾ TOÁN", "Chuyên viên thanh toán với Chủ đầu tư", "Retail audit")) {
+            assertThat(Normalizer.isIt(title, List.of())).as(title).isFalse();
+        }
+    }
 
     @Test
     void salary() {

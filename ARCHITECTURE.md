@@ -16,7 +16,7 @@
 ### Backend (`backend/`, Spring Boot 3)
 - **Crawler** (`CrawlService`): a source is just data, listing URLs plus a regex for job links. Every job page is read through its schema.org `JobPosting` JSON-LD (`JobPostingParser`), so one parser serves all sources. Runs every 6h, sources one at a time, 3s pause before each request, URLs already in the DB are not refetched. Only intern/fresher/junior jobs are stored (title first, then required months of experience).
   - Sources: TopDev, CareerViet. ITviec was dropped: Cloudflare returns 403 to automated clients and we don't work around bot protection.
-- **Normalizer**: salary text → `salary_min`/`salary_max` (VND), title → `level`, address → `district` + lat/lng.
+- **Normalizer**: normalizes salary, level and district. New jobs must also have an IT keyword in the title or skills before geocoding, saving or embedding. The crawler remembers rejected URLs until restart.
 - **API**: public job search and account registration/login. Private endpoints accept a seven-day HS256 Bearer JWT. Set `JWT_SECRET` to a random secret of at least 32 UTF-8 bytes. Browser CORS origin defaults to `http://localhost:3000` (`jobradar.cors.origin`).
 - **Matching**: Voyage embeds job descriptions at ingest and up to 64 outstanding jobs every 30 minutes. Set `EMBEDDING_BACKFILL_CRON=-` to disable the scheduled batch. PDFBox extracts CV text at upload. Voyage embeds the first 16,000 characters as a query and the first 8,000 characters of each job as a document. Both use 1,024 dimensions. PostgreSQL ranks embedded jobs by cosine distance, optionally filtered by level.
 
@@ -59,6 +59,6 @@ The Node.js stdio process exposes two MCP tools through the v1 SDK. It validates
 
 ## Decisions
 - **pgvector over a separate vector DB**: one database to run and back up; data volume is small.
-- **On-demand explanations**: selecting “Giải thích” sends the CV text and job description to Claude. A row lock on the CV serializes cache misses and CV replacement. Successful explanations are cached until replacement or deletion. Refusals return 502 and leave the cache empty.
+- **On-demand explanations**: selecting “Giải thích” on a cache miss sends the CV text and job description to Claude outside a database transaction. Before caching the response, the insert checks the CV id and upload timestamp. Replacing a CV clears its explanations. Refusals return 502 and leave the cache empty.
 - **Optional providers**: an empty `VOYAGE_API_KEY` disables embedding, CV upload and matching. An empty `ANTHROPIC_API_KEY` disables explanations. Disabled endpoints return 503. Users can still inspect or delete their stored CV.
 - **Geocode at ingest, cached**: each new job uses its first listed address, then district and region if the full-address lookup finds nothing. One crawler process serializes requests to Nominatim with a one-second pause. HTTP failures leave the query uncached and the job is saved without coordinates.

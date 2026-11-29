@@ -32,18 +32,18 @@ Mỗi tuần ~30–40 giờ. Đích: project deploy thật + package npm + CV m�
 - [x] Playwright e2e cho luồng chính
 - [x] Docker Compose cho toàn bộ stack
 - [x] GitHub Actions CI (build + test)
-- [ ] Deploy
+- [ ] Deploy (cần tài khoản của bạn) — đã có [hướng dẫn VPS](docs/DEPLOY.md)
 - [x] README tiếng Anh
-- [ ] GIF demo
+- [ ] GIF demo (cần tài khoản của bạn)
 
 ## Tuần 5 – MCP server (TypeScript)
 - [x] Khởi tạo `mcp-server/` với `@modelcontextprotocol/sdk`
 - [x] Tool `search_jobs` (từ khóa, level, salary, location, radius)
 - [x] Tool `match_cv` (CV đã tải lên → top jobs + giải thích)
 - [x] Test kết nối stdio với Claude Code
-- [ ] Publish lên npm
+- [ ] Publish lên npm (cần tài khoản của bạn)
 
 ## Tuần 6 – Hoàn thiện
-- [ ] Sửa CV, thêm JobRadar vào CV
-- [ ] Viết bài LinkedIn kể quá trình làm
-- [ ] Luyện phỏng vấn: Java OOP, Spring, SQL, JS/TS, giải thích kiến trúc project
+- [ ] Sửa CV, thêm JobRadar vào CV (cần CV thật của bạn)
+- [x] Viết bài LinkedIn kể quá trình làm — [bản nháp đã có](docs/LINKEDIN.md)
+- [x] Chuẩn bị câu hỏi và kịch bản luyện phỏng vấn — [tài liệu đã có](docs/INTERVIEW.md)

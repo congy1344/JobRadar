@@ -1,0 +1,13 @@
+services:
+  db:
+    restart: unless-stopped
+  backend:
+    restart: unless-stopped
+    environment:
+      CORS_ORIGIN: ${CORS_ORIGIN:?set the public HTTPS origin}
+      JOBRADAR_GEOCODER_BASEURL: ${GEOCODER_BASE_URL:-https://nominatim.openstreetmap.org}
+  frontend:
+    restart: unless-stopped
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?set the public HTTPS origin}

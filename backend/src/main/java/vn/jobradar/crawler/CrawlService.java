@@ -95,7 +95,8 @@ public class CrawlService {
             if (skipped.contains(url) || jobs.findByUrl(url).isPresent()) continue;
             try {
                 var job = JobPostingParser.parse(source.name(), url, fetch(url).parse());
-                if (job.isPresent() && job.get().getLevel() != null) {
+                if (job.isPresent() && job.get().getLevel() != null
+                        && Normalizer.isIt(job.get().getTitle(), job.get().getSkills())) {
                     try {
                         geocoder.geocode(job.get());
                     } catch (InterruptedException e) {

@@ -67,3 +67,20 @@ npm pack --dry-run
 ```
 
 Tests build the package, start a local HTTP stub and exercise both direct handlers and a spawned stdio server.
+
+## Publishing
+
+From `mcp-server/`, choose an unused version of `jobradar-mcp` for the release. For a patch release, run `npm version patch --no-git-tag-version` and update the advertised server version in `src/index.ts` to match. Use `minor` or `major` when appropriate.
+
+```sh
+npm ci
+npm test
+npm pack --dry-run
+```
+
+Check that the package includes the compiled `dist/index.js` executable. When ready to release, use the npm account with publishing rights to the package.
+
+```sh
+npm login
+npm publish --access public
+```
