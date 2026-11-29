@@ -12,8 +12,10 @@ export default function JobCard({ job }: { job: Job }) {
   return <article className="card">
     <div className="row"><span>{job.company || "Chưa rõ công ty"}</span><b className="salary">{salary(job)}</b></div>
     <h3><Link href={`/jobs/${job.id}`}>{job.title}</Link></h3>
-    <p>{job.level || "Chưa rõ cấp bậc"} · {job.district || "Chưa rõ khu vực"}</p>
+    <p className="job-meta"><span className="level">{job.level || "Chưa rõ cấp bậc"}</span>
+      <span>{job.district || "Chưa rõ khu vực"}</span>
+    </p>
     <Skills skills={job.skills} />
-    <small>{job.source} · Ngày đăng {date(job.postedAt)}</small>
+    <footer><span>{job.source}</span><span>Ngày đăng {date(job.postedAt)}</span></footer>
   </article>;
 }

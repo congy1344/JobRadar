@@ -27,7 +27,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
     return "/?" + params;
   }
   return <>
-    <h1>Tìm việc IT</h1>
+    <div className="hero">
+      <div><h1>Tìm việc IT</h1>
+        <p className="readout" id="results">{result ? `${result.page.totalElements} việc làm` : "Kết quả tìm kiếm"}</p>
+      </div>
+      <div className="scope" aria-hidden="true"><i className="radar"/></div>
+    </div>
     <div className="search-layout">
       <form key={query.toString()} className="panel filters" action="/" method="get">
         <h2>Bộ lọc</h2>
@@ -41,7 +46,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
         <button className="primary">Tìm việc</button><Link href="/">Xóa bộ lọc</Link>
       </form>
       <section aria-labelledby="results">
-        <h2 id="results">{result ? `${result.page.totalElements} việc làm` : "Kết quả tìm kiếm"}</h2>
         {error && <p className="notice" role="alert">{error}</p>}
         {result && <>
           {!result.content.length && <p className="notice">Không có việc làm trên trang này. Hãy thử thay đổi bộ lọc.</p>}

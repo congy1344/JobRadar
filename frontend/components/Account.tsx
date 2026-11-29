@@ -1,13 +1,13 @@
 "use client";
 
-import Link from "next/link";
+import NavLink from "./NavLink";
 import { useEffect, useState } from "react";
 import { getProfile } from "@/lib/api";
 import { expireSession, setToken, useToken } from "@/lib/auth";
 
 export default function Account() {
   const token = useToken();
-  return token ? <Profile key={token} token={token}/> : <Link className="account" href="/login">Đăng nhập</Link>;
+  return token ? <Profile key={token} token={token}/> : <NavLink className="account" href="/login">Đăng nhập</NavLink>;
 }
 
 function Profile({ token }: { token: string }) {
