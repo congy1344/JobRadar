@@ -24,7 +24,11 @@
 Talks to the backend over REST only. No direct DB access.
 
 ### MCP server (`mcp-server/`, TypeScript)
-Thin wrapper over the REST API. Configured by `JOBRADAR_API_URL`. No business logic of its own.
+The Node.js stdio process exposes two MCP tools through the v1 SDK. It validates inputs with Zod and uses global fetch against `JOBRADAR_API_URL` (default `http://localhost:8080`).
+
+- `search_jobs` calls public `GET /api/jobs`, converts the salary filter from millions to VND, and reads `content` and `page.totalElements` from Spring's paged response.
+- `match_cv` sends `JOBRADAR_TOKEN` as a Bearer JWT to `GET /api/me/matches` for ranked job/score pairs or to `POST /api/me/matches/{jobId}/explain` for coaching. Explanation results link to the public job-detail endpoint.
+- Successful tools return readable text and structured JSON. Tool errors provide recovery instructions for authentication, missing CVs and unavailable AI features.
 
 ## REST endpoints
 

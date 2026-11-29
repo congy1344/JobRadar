@@ -1,6 +1,7 @@
 .env
 target/
 node_modules/
+mcp-server/dist/
 .next/
 .idea/
 *.iml

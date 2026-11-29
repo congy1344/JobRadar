@@ -13,7 +13,7 @@ Aggregates IT intern/fresher job posts in Vietnam, filters them by distance, and
 - **Filters**: stack, level, salary, and distance from your location (OpenStreetMap geocoding).
 - **Accounts**: sign in and save jobs.
 - **CV matching**: upload a PDF CV; embeddings (pgvector) score it against each JD, and an LLM explains missing skills and suggests CV edits.
-- **MCP server**: `search_jobs` and `match_cv` tools so Claude / Claude Code can query JobRadar data. Published on npm.
+- **MCP server**: Search jobs, rank them against an uploaded CV and request coaching from Claude Desktop or Claude Code.
 
 ## Tech stack
 
@@ -70,17 +70,15 @@ Open http://localhost:3000. The browser uses `NEXT_PUBLIC_API_URL` (default `htt
 
 ### MCP server
 
-```json
-{
-  "mcpServers": {
-    "jobradar": {
-      "command": "npx",
-      "args": ["-y", "jobradar-mcp"],
-      "env": { "JOBRADAR_API_URL": "http://localhost:8080" }
-    }
-  }
-}
+Build the package from this checkout and connect it to Claude Code:
+
+```sh
+cd mcp-server
+npm ci && npm run build
+claude mcp add jobradar -- node "$(pwd)/dist/index.js"
 ```
+
+`search_jobs` uses the public API at `http://localhost:8080` by default. Set `JOBRADAR_API_URL` to use another backend. For `match_cv`, set `JOBRADAR_TOKEN` to the JWT from `POST /api/auth/login` and upload your CV in the web app. After npm publication, clients can launch the server with `npx -y jobradar-mcp`. See the [MCP setup and tool reference](mcp-server/README.md) for Claude Code and Claude Desktop configuration.
 
 ## Testing
 

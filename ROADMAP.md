@@ -37,10 +37,10 @@ Mỗi tuần ~30–40 giờ. Đích: project deploy thật + package npm + CV m�
 - [ ] GIF demo
 
 ## Tuần 5 – MCP server (TypeScript)
-- [ ] Khởi tạo `mcp-server/` với `@modelcontextprotocol/sdk`
-- [ ] Tool `search_jobs` (stack, level, salary, location, radius)
-- [ ] Tool `match_cv` (CV text → top jobs + giải thích)
-- [ ] Test với Claude Code
+- [x] Khởi tạo `mcp-server/` với `@modelcontextprotocol/sdk`
+- [x] Tool `search_jobs` (từ khóa, level, salary, location, radius)
+- [x] Tool `match_cv` (CV đã tải lên → top jobs + giải thích)
+- [x] Test kết nối stdio với Claude Code
 - [ ] Publish lên npm
 
 ## Tuần 6 – Hoàn thiện
