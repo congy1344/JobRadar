@@ -71,7 +71,7 @@ public class CvCoach {
     CvCoach(ObjectMapper json, @Value("${jobradar.anthropic.api-key}") String key,
             @Value("${jobradar.anthropic.model}") String model,
             @Value("${jobradar.gemini.api-key:}") String geminiKey,
-            @Value("${jobradar.gemini.chat-model:gemini-2.5-flash}") String geminiModel,
+            @Value("${jobradar.gemini.chat-model:gemini-flash-latest}") String geminiModel,
             @Value("${jobradar.gemini.base-url:https://generativelanguage.googleapis.com}") String geminiBase) {
         this.json = json;
         String cleanKey = key == null ? "" : key.strip();
@@ -84,7 +84,7 @@ public class CvCoach {
     }
 
     CvCoach(String key, String model) {
-        this(new ObjectMapper(), key, model, "", "gemini-2.5-flash", "https://generativelanguage.googleapis.com");
+        this(new ObjectMapper(), key, model, "", "gemini-flash-latest", "https://generativelanguage.googleapis.com");
     }
 
     void requireEnabled() {
@@ -127,9 +127,8 @@ public class CvCoach {
                 "systemInstruction", Map.of("parts", List.of(Map.of("text", SYSTEM_PROMPT))),
                 "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", content)))),
                 "generationConfig", Map.of(
-                        "thinkingConfig", Map.of("thinkingBudget", 0),
                         "responseMimeType", "application/json",
-                        "maxOutputTokens", 4096,
+                        "maxOutputTokens", 8192,
                         "responseSchema", GEMINI_SCHEMA
                 )
         );
@@ -139,11 +138,7 @@ public class CvCoach {
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload))).build();
         var response = http.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) {
-            log.warn("Gemini explain failed with HTTP {}: {}", response.statusCode(), snippet(response.body()));
-            if (response.statusCode() == 429) {
-                throw new ResponseStatusException(TOO_MANY_REQUESTS, "Gemini rate limit reached");
-            }
-            throw new IOException("Gemini HTTP " + response.statusCode());
+            throw geminiError(response.statusCode(), response.body());
         }
         var root = json.readTree(response.body());
         var firstCandidate = root.path("candidates").path(0);
@@ -158,6 +153,22 @@ public class CvCoach {
             }
         }
         throw new IOException("Missing Gemini response content (finishReason=" + finishReason + ")");
+    }
+
+    private ResponseStatusException geminiError(int status, String body) {
+        String raw = snippet(body);
+        String detail = raw;
+        try {
+            String msg = json.readTree(body).path("error").path("message").asText("");
+            if (!msg.isBlank()) detail = snippet(msg);
+        } catch (Exception ignored) {}
+        log.warn("Gemini explain failed with HTTP {}: {}", status, raw);
+        String shortMsg = detail.length() <= 160 ? detail : detail.substring(0, 160) + "...";
+        if (status == 429) {
+            return new ResponseStatusException(TOO_MANY_REQUESTS, "Gemini rate limit reached");
+        }
+        return new ResponseStatusException(BAD_GATEWAY,
+                shortMsg.isBlank() ? "Gemini HTTP " + status : "Gemini HTTP " + status + ": " + shortMsg);
     }
 
     private static String stripFence(String text) {

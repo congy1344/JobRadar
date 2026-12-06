@@ -115,11 +115,7 @@ class Voyage {
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) {
-            log.warn("Gemini embed failed with HTTP {}: {}", response.statusCode(), snippet(response.body()));
-            if (response.statusCode() == 429) {
-                throw new ResponseStatusException(TOO_MANY_REQUESTS, "Gemini rate limit reached");
-            }
-            throw new IOException("Gemini HTTP " + response.statusCode());
+            throw geminiError(response.statusCode(), response.body());
         }
         var embeddings = json.readTree(response.body()).path("embeddings");
         if (!embeddings.isArray() || embeddings.size() != input.size())
@@ -129,6 +125,22 @@ class Voyage {
             vectors[i] = validateVector(embeddings.get(i).path("values"));
         }
         return List.of(vectors);
+    }
+
+    private ResponseStatusException geminiError(int status, String body) {
+        String raw = snippet(body);
+        String detail = raw;
+        try {
+            String msg = json.readTree(body).path("error").path("message").asText("");
+            if (!msg.isBlank()) detail = snippet(msg);
+        } catch (Exception ignored) {}
+        log.warn("Gemini embed failed with HTTP {}: {}", status, raw);
+        String shortMsg = detail.length() <= 160 ? detail : detail.substring(0, 160) + "...";
+        if (status == 429) {
+            return new ResponseStatusException(TOO_MANY_REQUESTS, "Gemini rate limit reached");
+        }
+        return new ResponseStatusException(BAD_GATEWAY,
+                shortMsg.isBlank() ? "Gemini embed HTTP " + status : "Gemini embed HTTP " + status + ": " + shortMsg);
     }
 
     private static String snippet(String body) {

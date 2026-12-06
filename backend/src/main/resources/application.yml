@@ -42,7 +42,7 @@ jobradar:
     api-key: ${GEMINI_API_KEY:}
     base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
     embed-model: ${GEMINI_EMBED_MODEL:gemini-embedding-001}
-    chat-model: ${GEMINI_CHAT_MODEL:gemini-2.5-flash}
+    chat-model: ${GEMINI_CHAT_MODEL:gemini-flash-latest}
   jwt:
     secret: ${JWT_SECRET}
   cors:

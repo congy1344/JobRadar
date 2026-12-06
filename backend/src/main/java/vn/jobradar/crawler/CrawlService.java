@@ -46,7 +46,16 @@ public class CrawlService {
             // ITviec was dropped: Cloudflare answers 403 to automated clients.
             new Source("careerviet", "https://careerviet.vn",
                     pages("https://careerviet.vn/viec-lam/cntt-phan-mem-c1-trang-%d-vi.html"),
-                    Pattern.compile("/vi/tim-viec-lam/[a-zA-Z0-9.-]+\\.html")));
+                    Pattern.compile("/vi/tim-viec-lam/[a-zA-Z0-9.-]+\\.html")),
+            new Source("topcv", "https://www.topcv.vn",
+                    pages("https://www.topcv.vn/viec-lam-it?page=%d", 2),
+                    Pattern.compile("https://www\\.topcv\\.vn/viec-lam/[a-z0-9-]+/\\d+\\.html")),
+            new Source("careerlink", "https://www.careerlink.vn",
+                    pages("https://www.careerlink.vn/vieclam/list?category_ids=19&page=%d", 2),
+                    Pattern.compile("/tim-viec-lam/[a-z0-9-]+/\\d+")),
+            new Source("vieclam24h", "https://vieclam24h.vn",
+                    pages("https://vieclam24h.vn/tim-kiem-viec-lam-nhanh?occupation_ids%5B%5D=8&page=%d", 2),
+                    Pattern.compile("/[a-z0-9-]+-c8p\\d+id\\d+\\.html")));
 
     private static final Logger log = LoggerFactory.getLogger(CrawlService.class);
     static final String USER_AGENT = "JobRadarBot/0.1 (personal job search project)";
@@ -230,6 +239,10 @@ public class CrawlService {
     }
 
     private static List<String> pages(String pattern) {
-        return IntStream.rangeClosed(1, PAGES).mapToObj(i -> pattern.formatted(i)).toList();
+        return pages(pattern, PAGES);
+    }
+
+    private static List<String> pages(String pattern, int count) {
+        return IntStream.rangeClosed(1, count).mapToObj(i -> pattern.replace("%d", Integer.toString(i))).toList();
     }
 }

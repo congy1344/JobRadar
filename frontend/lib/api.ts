@@ -37,7 +37,7 @@ export interface FilterOptions {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number) { super(`HTTP ${status}`); }
+  constructor(public status: number, public detail?: string) { super(`HTTP ${status}`); }
 }
 
 export function errorText(error: unknown) {
@@ -47,7 +47,9 @@ export function errorText(error: unknown) {
       case 415: return "Vui lòng chọn tệp PDF.";
       case 422: return "CV cần ít nhất 200 ký tự văn bản. Hệ thống chưa hỗ trợ PDF dạng ảnh quét.";
       case 429: return "Bạn đang thao tác quá nhanh hoặc đã đạt giới hạn lượt dùng hôm nay. Vui lòng thử lại sau.";
-      case 502: return "Dịch vụ AI chưa xử lý được yêu cầu. Vui lòng thử lại.";
+      case 502: return error.detail
+        ? `Dịch vụ AI chưa xử lý được yêu cầu (${error.detail}). Vui lòng thử lại.`
+        : "Dịch vụ AI chưa xử lý được yêu cầu. Vui lòng thử lại.";
       case 503: return "Tính năng AI chưa được cấu hình.";
     }
   }
@@ -61,7 +63,16 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(base.replace(/\/$/, "") + "/api" + path, {
     cache: "no-store", signal: AbortSignal.timeout(15000), ...init,
   });
-  if (!response.ok) throw new ApiError(response.status);
+  if (!response.ok) {
+    let detail: string | undefined;
+    try {
+      const payload = await response.json();
+      if (payload && typeof payload.detail === "string" && payload.detail.trim()) {
+        detail = payload.detail.trim();
+      }
+    } catch { /* ignore non-JSON errors */ }
+    throw new ApiError(response.status, detail);
+  }
   return response;
 }
 

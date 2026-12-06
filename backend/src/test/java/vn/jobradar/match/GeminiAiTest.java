@@ -78,13 +78,19 @@ class GeminiAiTest {
         var capturedKey = new AtomicReference<String>();
         var capturedReq = new AtomicReference<String>();
 
-        server.createContext("/v1beta/models/gemini-2.5-flash:generateContent", exchange -> {
+        server.createContext("/v1beta/models/gemini-flash-latest:generateContent", exchange -> {
             try (exchange) {
                 capturedKey.set(exchange.getRequestHeaders().getFirst("x-goog-api-key"));
                 capturedReq.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                 if ("429".equals(mode.get())) {
                     var err = "{\"error\":{\"code\":429}}".getBytes(StandardCharsets.UTF_8);
                     exchange.sendResponseHeaders(429, err.length);
+                    exchange.getResponseBody().write(err);
+                    return;
+                }
+                if ("400".equals(mode.get())) {
+                    var err = "{\"error\":{\"code\":400,\"message\":\"API key not valid\"}}".getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(400, err.length);
                     exchange.getResponseBody().write(err);
                     return;
                 }
@@ -110,11 +116,10 @@ class GeminiAiTest {
         server.start();
         try {
             var base = "http://127.0.0.1:" + server.getAddress().getPort();
-            var coach = new CvCoach(json, "", "claude-opus-5-5", "gem-key", "gemini-2.5-flash", base);
+            var coach = new CvCoach(json, "", "claude-opus-5-5", "gem-key", "gemini-flash-latest", base);
             var explanation = coach.explain("Java Spring CV", "Backend Fresher JD");
             assertThat(capturedKey.get()).isEqualTo("gem-key");
-            assertThat(json.readTree(capturedReq.get()).path("generationConfig").path("thinkingConfig")
-                    .path("thinkingBudget").asInt()).isZero();
+            assertThat(json.readTree(capturedReq.get()).path("generationConfig").has("thinkingConfig")).isFalse();
             assertThat(explanation.score()).isEqualTo(88);
             assertThat(explanation.matchedSkills()).containsExactly("Java");
             assertThat(explanation.summary()).isEqualTo("Khá phù hợp");
@@ -124,6 +129,15 @@ class GeminiAiTest {
                     .isInstanceOf(ResponseStatusException.class)
                     .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode())
                             .isEqualTo(HttpStatus.BAD_GATEWAY));
+
+            mode.set("400");
+            assertThatThrownBy(() -> coach.explain("CV", "JD"))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> {
+                        var rse = (ResponseStatusException) ex;
+                        assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
+                        assertThat(rse.getReason()).contains("API key not valid");
+                    });
 
             mode.set("429");
             assertThatThrownBy(() -> coach.explain("CV", "JD"))

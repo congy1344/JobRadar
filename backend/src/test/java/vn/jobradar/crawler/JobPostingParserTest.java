@@ -70,6 +70,22 @@ class JobPostingParserTest {
     }
 
     @Test
+    void handlesCareerLinkTextualNoRequirementsExperience() {
+        String jsonLd = """
+                {
+                  "@type": "JobPosting",
+                  "title": "Software Developer",
+                  "experienceRequirements": "no requirements",
+                  "description": "<p>Join our engineering team.</p>"
+                }
+                """;
+        var doc = Jsoup.parse("<script type='application/ld+json'>" + jsonLd + "</script>");
+        var job = JobPostingParser.parse("careerlink", "https://www.careerlink.vn/tim-viec-lam/dev/1", doc).orElseThrow();
+        assertThat(job.getLevel()).isEqualTo(Job.Level.FRESHER);
+        assertThat(job.getExperience()).isEqualTo("Không yêu cầu kinh nghiệm");
+    }
+
+    @Test
     void itviec() throws IOException {
         var job = parse("itviec", "itviec-detail.html");
         assertThat(job.getTitle()).isEqualTo("Back End Developer C#");

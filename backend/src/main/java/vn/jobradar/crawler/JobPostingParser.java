@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -98,7 +99,7 @@ public final class JobPostingParser {
         String industry = joinTextList(n.path("industry"));
         job.setIndustry(industry != null ? industry : parsedTail.fields().get("Ngành nghề"));
 
-        JsonNode months = n.path("experienceRequirements").path("monthsOfExperience");
+        OptionalInt months = monthsOfExperience(n.path("experienceRequirements"));
         String experience = formatExperience(months);
         job.setExperience(experience != null ? experience : parsedTail.fields().get("Kinh nghiệm"));
 
@@ -304,9 +305,21 @@ public final class JobPostingParser {
         return values.isEmpty() ? null : values.stream().distinct().collect(Collectors.joining(", "));
     }
 
-    private static String formatExperience(JsonNode months) {
-        if (!months.isNumber()) return null;
-        int m = months.asInt();
+    private static OptionalInt monthsOfExperience(JsonNode expReq) {
+        if (expReq.isTextual()) {
+            String folded = Normalizer.fold(expReq.asText());
+            if (folded.contains("no requirement") || folded.contains("khong yeu cau")) {
+                return OptionalInt.of(0);
+            }
+            return OptionalInt.empty();
+        }
+        JsonNode months = expReq.path("monthsOfExperience");
+        return months.isNumber() ? OptionalInt.of(months.asInt()) : OptionalInt.empty();
+    }
+
+    private static String formatExperience(OptionalInt months) {
+        if (months.isEmpty()) return null;
+        int m = months.getAsInt();
         if (m < 0) return null;
         if (m == 0) return "Không yêu cầu kinh nghiệm";
         if (m < 12) return m + " tháng";
@@ -343,11 +356,15 @@ public final class JobPostingParser {
 
     /** Title wins; otherwise fall back to required experience. Null = out of scope (mid/senior). */
     static Job.Level level(String title, JsonNode months) {
+        return level(title, months.isNumber() ? OptionalInt.of(months.asInt()) : OptionalInt.empty());
+    }
+
+    private static Job.Level level(String title, OptionalInt months) {
         var fromTitle = Normalizer.level(title);
-        if (fromTitle != null || !months.isNumber()) return fromTitle;
+        if (fromTitle != null || months.isEmpty()) return fromTitle;
         if (SENIOR.matcher(Normalizer.fold(title)).find()) return null; // "Senior X", even if it asks for 1 year
 
-        int m = months.asInt();
+        int m = months.getAsInt();
         if (m == 0) return Job.Level.FRESHER;
         if (m <= 24) return Job.Level.JUNIOR;
         return null;
