@@ -148,4 +148,40 @@ class GeminiAiTest {
             server.stop(0);
         }
     }
+
+    @Test
+    void fallsBackToNextGeminiModelOn503HighDemand() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1beta/models/gemini-flash-latest:generateContent", exchange -> {
+            try (exchange) {
+                var err = "{\"error\":{\"code\":503,\"message\":\"high demand\"}}".getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(503, err.length);
+                exchange.getResponseBody().write(err);
+            }
+        });
+        server.createContext("/v1beta/models/gemini-3.5-flash-lite:generateContent", exchange -> {
+            try (exchange) {
+                String payload = json.writeValueAsString(new CvCoach.Explanation(
+                        91, List.of("Spring"), List.of(), List.of("Giữ nguyên"), "Rất phù hợp"));
+                var body = Map.of("candidates", List.of(Map.of(
+                        "finishReason", "STOP",
+                        "content", Map.of("parts", List.of(Map.of("text", payload)))
+                )));
+                var bytes = json.writeValueAsBytes(body);
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }
+        });
+        server.start();
+        try {
+            var base = "http://127.0.0.1:" + server.getAddress().getPort();
+            var coach = new CvCoach(json, "", "claude-opus-5-5", "gem-key",
+                    "gemini-flash-latest,gemini-3.5-flash-lite", base);
+            var explanation = coach.explain("Spring CV", "Java JD");
+            assertThat(explanation.score()).isEqualTo(91);
+            assertThat(explanation.summary()).isEqualTo("Rất phù hợp");
+        } finally {
+            server.stop(0);
+        }
+    }
 }
