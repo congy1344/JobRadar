@@ -32,6 +32,10 @@ export interface JobPage {
   page: { size: number; number: number; totalElements: number; totalPages: number };
 }
 
+export interface FilterOptions {
+  districts: string[];
+}
+
 export class ApiError extends Error {
   constructor(public status: number) { super(`HTTP ${status}`); }
 }
@@ -92,6 +96,7 @@ export const explainMatch = (token: string, id: number) => json<Explanation>(
   "/me/matches/" + id + "/explain", { method: "POST", headers: bearer(token), signal: AbortSignal.timeout(600000) });
 
 export const searchJobs = (query: URLSearchParams) => json<JobPage>("/jobs?" + query);
+export const getFilterOptions = () => json<FilterOptions>("/jobs/filters");
 export const getJob = (id: string) => json<Job>("/jobs/" + encodeURIComponent(id));
 export const getProfile = (token: string) =>
   json<{ id: number; email: string }>("/me", { headers: bearer(token) });

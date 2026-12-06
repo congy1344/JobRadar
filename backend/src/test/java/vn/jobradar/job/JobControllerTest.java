@@ -174,6 +174,10 @@ class JobControllerTest {
                 .andExpect(jsonPath("$.page.size").value(50));
         mvc.perform(get("/api/jobs").param("sort", "nonexistent"))
                 .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/jobs/filters"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.districts[0]").value("Cầu Giấy"))
+                .andExpect(jsonPath("$.districts[1]").value("Quận 1"));
     }
 
     private static Job job(String url, String title, Job.Level level, Long salaryMax) {

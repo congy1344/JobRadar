@@ -10,11 +10,14 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import vn.jobradar.crawler.Normalizer;
 
+import java.util.List;
 import java.util.Set;
 
 @RestController
 @RequestMapping("/api/jobs")
 public class JobController {
+
+    public record FilterOptions(List<String> districts) {}
 
     private static final int MAX_PAGE_SIZE = 50;
     private static final Set<String> SORTABLE = Set.of("postedAt", "crawledAt", "salaryMin", "salaryMax", "title", "id");
@@ -23,6 +26,11 @@ public class JobController {
 
     public JobController(JobRepository jobs) {
         this.jobs = jobs;
+    }
+
+    @GetMapping("/filters")
+    public FilterOptions filters() {
+        return new FilterOptions(jobs.findDistinctDistricts());
     }
 
     @GetMapping

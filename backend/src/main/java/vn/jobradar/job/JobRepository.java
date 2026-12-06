@@ -13,6 +13,9 @@ public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificatio
 
     Optional<Job> findByUrl(String url);
 
+    @Query("select distinct j.district from Job j where j.district is not null and j.district <> '' order by j.district")
+    List<String> findDistinctDistricts();
+
     @Query(value = """
             select j.* from saved_job s join job j on j.id = s.job_id
             where s.user_id = ?1 order by s.saved_at desc, j.id desc

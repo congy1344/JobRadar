@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import AiMatchButton from "@/components/AiMatchButton";
 import { Skills } from "@/components/JobCard";
 import SaveButton from "@/components/SaveButton";
 import { ApiError, errorText, getJob } from "@/lib/api";
@@ -73,6 +74,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
           <SaveButton id={job.id}/>
         </div>
       </div>
+      <AiMatchButton jobId={job.id} jobTitle={job.title}/>
       <section className="glass tile description"><h2>Mô tả công việc</h2>
         {parsedDescription.blocks.length ? <RichBlocks blocks={parsedDescription.blocks}/> : <p>Chưa có mô tả.</p>}</section>
       {parsedBenefits.blocks.length > 0 && <section className="glass tile description"><h2>Phúc lợi</h2>
