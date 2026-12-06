@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: jobradar-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CRAWL_TRIGGER_SECRET
+        generateValue: true
+      - key: CRAWL_CRON
+        value: "-"
+      - key: CRAWL_ON_STARTUP
+        value: "false"
+      - key: EMBEDDING_BACKFILL_CRON
+        value: "-"

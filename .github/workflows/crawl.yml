@@ -1,0 +1,24 @@
+name: Scheduled Crawl
+
+on:
+  schedule:
+    - cron: '0 0,12 * * *'
+  workflow_dispatch:
+
+jobs:
+  crawl:
+    runs-on: ubuntu-latest
+    env:
+      BACKEND_URL: ${{ secrets.BACKEND_URL }}
+      CRAWL_TRIGGER_SECRET: ${{ secrets.CRAWL_TRIGGER_SECRET }}
+    steps:
+      - name: Trigger crawl on backend
+        run: |
+          if [ -z "$BACKEND_URL" ] || [ -z "$CRAWL_TRIGGER_SECRET" ]; then
+            echo "BACKEND_URL or CRAWL_TRIGGER_SECRET secret is not configured; skipping crawl."
+            exit 0
+          fi
+          base="${BACKEND_URL%/}"
+          curl --fail --silent --show-error --retry 18 --retry-delay 5 --retry-all-errors "$base/actuator/health" > /dev/null
+          curl --fail --silent --show-error -X POST -H "X-Crawl-Secret: $CRAWL_TRIGGER_SECRET" "$base/api/internal/crawl"
+          echo ""

@@ -9,8 +9,17 @@ export default function MatchesPage() {
   const token = useRequiredToken();
   const [level, setLevel] = useState("");
   return <><h1>Việc phù hợp với CV</h1>{token ? <div className="search-layout">
-    <label className="panel">Cấp bậc<select value={level} onChange={e => setLevel(e.target.value)}>
-      <option value="">Tất cả</option>{levels.map(l => <option key={l}>{l}</option>)}</select></label>
+    <div className="panel">
+      <fieldset className="level-filter">
+        <legend>Cấp bậc</legend>
+        <div className="level-track">
+          {["", ...levels].map(l => <label key={l}>
+            <input type="radio" name="match-level" value={l} checked={l === level} onChange={() => setLevel(l)}/>
+            <span data-level={l}>{l ? l[0] + l.slice(1).toLowerCase() : "Tất cả"}</span>
+          </label>)}
+        </div>
+      </fieldset>
+    </div>
     <MatchList key={token + level} token={token} level={level}/>
   </div> : <p role="status">Đang kiểm tra tài khoản…</p>}</>;
 }

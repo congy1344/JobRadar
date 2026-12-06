@@ -35,6 +35,7 @@ export function errorText(error: unknown) {
       case 413: return "Tệp vượt quá giới hạn 5 MB.";
       case 415: return "Vui lòng chọn tệp PDF.";
       case 422: return "CV cần ít nhất 200 ký tự văn bản. Hệ thống chưa hỗ trợ PDF dạng ảnh quét.";
+      case 429: return "Bạn đang thao tác quá nhanh hoặc đã đạt giới hạn lượt dùng hôm nay. Vui lòng thử lại sau.";
       case 502: return "Dịch vụ AI chưa xử lý được yêu cầu. Vui lòng thử lại.";
       case 503: return "Tính năng AI chưa được cấu hình.";
     }

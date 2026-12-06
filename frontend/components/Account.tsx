@@ -19,5 +19,5 @@ function Profile({ token }: { token: string }) {
     });
     return () => { active = false; };
   }, [token]);
-  return <><span>{label}</span><button onClick={() => setToken(null)}>Đăng xuất</button></>;
+  return <div className="account-group"><span className="account-email" title={label}>{label}</span><button onClick={() => setToken(null)}>Đăng xuất</button></div>;
 }

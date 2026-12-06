@@ -15,6 +15,7 @@ import java.util.List;
 @RequestMapping("/api/me")
 class MeController {
     record Profile(long id, String email) {}
+    private record SaveCheck(boolean ownerExists, boolean jobExists) {}
 
     private final JdbcClient db;
     private final JobRepository jobs;
@@ -39,13 +40,16 @@ class MeController {
     @PutMapping("/saved-jobs/{jobId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void save(@AuthenticationPrincipal Jwt jwt, @PathVariable long jobId) {
-        // The CTE distinguishes a missing job from a save that already exists.
-        boolean exists = db.sql("""
-                with target as (select id from job where id = ? for key share),
-                saved as (insert into saved_job(user_id, job_id) select ?, id from target on conflict do nothing)
-                select exists(select from target)
-                """).param(jobId).param(Long.parseLong(jwt.getSubject())).query(Boolean.class).single();
-        if (!exists) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        // The CTE distinguishes a missing user/job from a save that already exists.
+        var check = db.sql("""
+                with owner as (select id from app_user where id = ? for key share),
+                target as (select id from job where id = ? for key share),
+                saved as (insert into saved_job(user_id, job_id) select owner.id, target.id from owner, target on conflict do nothing)
+                select exists(select from owner), exists(select from target)
+                """).param(Long.parseLong(jwt.getSubject())).param(jobId)
+                .query((rs, row) -> new SaveCheck(rs.getBoolean(1), rs.getBoolean(2))).single();
+        if (!check.ownerExists()) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        if (!check.jobExists()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
 
     @DeleteMapping("/saved-jobs/{jobId}")

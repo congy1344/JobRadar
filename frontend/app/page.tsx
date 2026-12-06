@@ -15,6 +15,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
   const apiQuery = new URLSearchParams(query);
   const selectedLevel = levels.find(level => level === query.get("level")) ?? "";
   const minimum = query.get("salaryMillions");
+  const activeFilterCount = ["q", "level", "district", "salaryMillions", "lat"].filter(k => query.has(k)).length;
   apiQuery.delete("salaryMillions");
   if (minimum) apiQuery.set("minSalary", String(Math.round(Number(minimum) * 1_000_000)));
   let result;
@@ -33,23 +34,30 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
       <p className="readout" id="results">{result ? `${result.page.totalElements} việc làm` : "Kết quả tìm kiếm"}</p>
     </div>
     <div className="search-layout">
-      <form key={query.toString()} className="panel filters" action="/" method="get">
-        <h2>Bộ lọc</h2>
-        <label>Từ khóa<input type="search" name="q" placeholder="Vị trí hoặc công ty" defaultValue={query.get("q") || ""}/></label>
-        <fieldset className="level-filter">
-          <legend>Cấp bậc</legend>
-          <div className="level-track">
-            {["", ...levels].map(level => <label key={level}>
-              <input type="radio" name="level" value={level} defaultChecked={level === selectedLevel}/>
-              <span data-level={level}>{level ? level[0] + level.slice(1).toLowerCase() : "Tất cả"}</span>
-            </label>)}
-          </div>
-        </fieldset>
-        <label>Quận, huyện<input name="district" defaultValue={query.get("district") || ""} placeholder="Ví dụ: Quận 1"/></label>
-        <label>Lương tối thiểu (triệu đồng)<input name="salaryMillions" type="number" min="0" step="0.000001" defaultValue={minimum || ""}/></label>
-        <NearMe lat={query.get("lat") || ""} lng={query.get("lng") || ""} radius={query.get("radiusKm") || ""}/>
-        <button className="primary">Tìm việc</button><Link href="/">Xóa bộ lọc</Link>
-      </form>
+      <div className="filter-shell">
+        <input type="checkbox" id="toggle-filters" className="filter-toggle"/>
+        <label htmlFor="toggle-filters" className="glass filter-trigger">
+          <span>Bộ lọc{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span>
+          <span className="filter-chevron" aria-hidden="true">▾</span>
+        </label>
+        <form key={query.toString()} className="panel filters" action="/" method="get">
+          <h2>Bộ lọc</h2>
+          <label>Từ khóa<input type="search" name="q" placeholder="Vị trí hoặc công ty" defaultValue={query.get("q") || ""}/></label>
+          <fieldset className="level-filter">
+            <legend>Cấp bậc</legend>
+            <div className="level-track">
+              {["", ...levels].map(level => <label key={level}>
+                <input type="radio" name="level" value={level} defaultChecked={level === selectedLevel}/>
+                <span data-level={level}>{level ? level[0] + level.slice(1).toLowerCase() : "Tất cả"}</span>
+              </label>)}
+            </div>
+          </fieldset>
+          <label>Quận, huyện<input name="district" defaultValue={query.get("district") || ""} placeholder="Ví dụ: Quận 1"/></label>
+          <label>Lương tối thiểu (triệu đồng)<input name="salaryMillions" type="number" min="0" step="0.000001" defaultValue={minimum || ""}/></label>
+          <NearMe lat={query.get("lat") || ""} lng={query.get("lng") || ""} radius={query.get("radiusKm") || ""}/>
+          <button className="primary">Tìm việc</button><Link href="/">Xóa bộ lọc</Link>
+        </form>
+      </div>
       <section aria-labelledby="results">
         {error && <p className="notice" role="alert">{error}</p>}
         {result && <>

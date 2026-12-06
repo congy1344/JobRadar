@@ -148,6 +148,34 @@ class JobControllerTest {
                 .andExpect(jsonPath("$.content[0].skills[0]").value("java"));
     }
 
+    @Test
+    void normalizesDistrictEscapesLikeAndValidatesPagination() throws Exception {
+        jobs.deleteAll();
+        var q1 = job("q1", "Java 100% Remote", Job.Level.INTERN, null);
+        q1.setDistrict("Quận 1");
+        var cg = job("cg", "Backend Intern", Job.Level.INTERN, null);
+        cg.setDistrict("Cầu Giấy");
+        jobs.saveAll(List.of(q1, cg));
+
+        mvc.perform(get("/api/jobs").param("district", "q1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Java 100% Remote"));
+        mvc.perform(get("/api/jobs").param("district", "cầu giấy"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Backend Intern"));
+        mvc.perform(get("/api/jobs").param("q", "%"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].title").value("Java 100% Remote"));
+        mvc.perform(get("/api/jobs").param("size", "500"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page.size").value(50));
+        mvc.perform(get("/api/jobs").param("sort", "nonexistent"))
+                .andExpect(status().isBadRequest());
+    }
+
     private static Job job(String url, String title, Job.Level level, Long salaryMax) {
         var j = new Job();
         j.setSource("test");

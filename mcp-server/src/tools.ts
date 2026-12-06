@@ -41,6 +41,7 @@ function requestError(error: unknown, personal = false, explaining = false) {
     if (personal && error.status === 401) return failure("Token expired or invalid. Log in again and update JOBRADAR_TOKEN.");
     if (personal && error.status === 404) return failure("Upload a CV in the web app at /cv." +
       (explaining ? " If you already have a CV, check the job id." : " No CV was found."));
+    if (personal && error.status === 429) return failure("Too many requests or daily AI limit reached. Try again later.");
     if (personal && error.status === 503) return failure("AI features are not configured on the JobRadar server.");
     return failure(`JobRadar returned HTTP ${error.status}.`);
   }

@@ -17,6 +17,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.springframework.security.config.Customizer.withDefaults;
@@ -48,8 +49,9 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain security(HttpSecurity http, @Value("${jobradar.cors.origin}") String origin) throws Exception {
+        var origins = Arrays.stream(origin.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
         var cors = new CorsConfiguration();
-        cors.setAllowedOrigins(List.of(origin));
+        cors.setAllowedOrigins(origins);
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         var source = new UrlBasedCorsConfigurationSource();
@@ -60,6 +62,7 @@ class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/jobs", "/api/jobs/**", "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/internal/crawl").permitAll()
                         .requestMatchers("/api/auth/**").permitAll().anyRequest().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(withDefaults())).build();
     }

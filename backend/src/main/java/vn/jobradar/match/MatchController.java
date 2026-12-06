@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -17,7 +18,10 @@ import vn.jobradar.job.Job;
 import vn.jobradar.job.JobRepository;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -40,13 +44,16 @@ class MatchController {
     private final Voyage voyage;
     private final CvCoach coach;
     private final ObjectMapper json;
+    private final DailyQuota explainQuota;
 
-    MatchController(JdbcClient db, JobRepository jobs, Voyage voyage, CvCoach coach, ObjectMapper json) {
+    MatchController(JdbcClient db, JobRepository jobs, Voyage voyage, CvCoach coach, ObjectMapper json,
+                    @Value("${jobradar.anthropic.daily-limit:20}") int dailyLimit) {
         this.db = db;
         this.jobs = jobs;
         this.voyage = voyage;
         this.coach = coach;
         this.json = json;
+        this.explainQuota = new DailyQuota(dailyLimit);
     }
 
     @GetMapping("/cv")
@@ -63,23 +70,33 @@ class MatchController {
         voyage.requireEnabled();
         if (file.getSize() > 5 * 1024 * 1024) throw new ResponseStatusException(PAYLOAD_TOO_LARGE, "Maximum size is 5 MB");
         long user = Long.parseLong(jwt.getSubject());
-        String text;
         try (var slot = busy.acquire(user)) {
-            text = pdfText(file.getBytes());
-        } catch (IOException e) {
-            throw new ResponseStatusException(BAD_REQUEST, "Could not read PDF", e);
+            String text;
+            try {
+                text = pdfText(file.getBytes());
+            } catch (IOException e) {
+                throw new ResponseStatusException(BAD_REQUEST, "Could not read PDF", e);
+            }
+            if (text.codePointCount(0, text.length()) < 200)
+                throw new ResponseStatusException(UNPROCESSABLE_ENTITY, "scanned PDFs are not supported");
+            var embedding = voyage.embed(List.of(Voyage.trim(text, 16000)), "query").getFirst();
+            // Atomic upsert + cache invalidation in a single statement so stale explanations cannot be read for a new CV.
+            return db.sql("""
+                    with saved as (
+                        insert into cv(user_id, filename, text, embedding) values (?, ?, ?, ?::vector)
+                        on conflict (user_id) do update set filename = excluded.filename, text = excluded.text,
+                            embedding = excluded.embedding, uploaded_at = clock_timestamp()
+                        returning id, filename, uploaded_at, length(text) as chars
+                    ),
+                    cleared as (
+                        delete from match_explanation where cv_id in (select id from saved)
+                    )
+                    select filename, uploaded_at, chars from saved
+                    """).param(user).param(Objects.requireNonNullElse(file.getOriginalFilename(), "CV.pdf"))
+                    .param(text).param(embedding)
+                    .query((rs, i) -> new CvInfo(rs.getString(1), rs.getTimestamp(2).toInstant(), rs.getInt(3)))
+                    .single();
         }
-        if (text.codePointCount(0, text.length()) < 200)
-            throw new ResponseStatusException(UNPROCESSABLE_ENTITY, "scanned PDFs are not supported");
-        var embedding = voyage.embed(List.of(Voyage.trim(text, 16000)), "query").getFirst();
-        db.sql("""
-                insert into cv(user_id, filename, text, embedding) values (?, ?, ?, ?::vector)
-                on conflict (user_id) do update set filename = excluded.filename, text = excluded.text,
-                    embedding = excluded.embedding, uploaded_at = clock_timestamp()
-                """).param(user).param(Objects.requireNonNullElse(file.getOriginalFilename(), "CV.pdf"))
-                .param(text).param(embedding).update();
-        db.sql("delete from match_explanation where user_id = ?").param(user).update();
-        return info(jwt);
     }
 
     @DeleteMapping("/cv")
@@ -127,6 +144,7 @@ class MatchController {
         var job = jobs.findById(jobId).orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Job not found"));
         CvCoach.Explanation result;
         try (var slot = busy.acquire(user)) {
+            explainQuota.consume(user);
             result = coach.explain(cv.text(), "Level: " + job.getLevel() + "\n" + JobEmbeddings.jobText(job));
         }
         db.sql("""
@@ -160,6 +178,30 @@ class MatchController {
         }
 
         interface Slot extends AutoCloseable { @Override void close(); }
+    }
+
+    /** Rolling 24-hour cap per user on uncached Claude explanations to bound API spend. */
+    static final class DailyQuota {
+        private static final Duration WINDOW = Duration.ofHours(24);
+        private final int limit;
+        private final ConcurrentHashMap<Long, Deque<Instant>> hits = new ConcurrentHashMap<>();
+
+        DailyQuota(int limit) {
+            this.limit = limit;
+        }
+
+        void consume(long user) {
+            if (limit <= 0) return;
+            var now = Instant.now();
+            var cutoff = now.minus(WINDOW);
+            var times = hits.computeIfAbsent(user, ignored -> new ArrayDeque<>());
+            synchronized (times) {
+                while (!times.isEmpty() && times.peekFirst().isBefore(cutoff)) times.removeFirst();
+                if (times.size() >= limit)
+                    throw new ResponseStatusException(TOO_MANY_REQUESTS, "Daily AI explanation limit reached");
+                times.addLast(now);
+            }
+        }
     }
 
     private final Busy busy = new Busy();

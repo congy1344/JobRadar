@@ -102,7 +102,7 @@ test("lists ranked matches and retrieves an explanation by id", async () => {
 });
 
 test("maps private API errors to actionable messages", async () => {
-  for (const [code, message] of [[401, /expired or invalid/], [404, /\/cv/], [503, /AI features are not configured/]]) {
+  for (const [code, message] of [[401, /expired or invalid/], [404, /\/cv/], [429, /limit reached/], [503, /AI features are not configured/]]) {
     status = code;
     const result = await matchCv({});
     assert.equal(result.isError, true);

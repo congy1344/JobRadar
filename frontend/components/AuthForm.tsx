@@ -18,7 +18,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
     const form = new FormData(event.currentTarget);
     const password = String(form.get("password"));
     if (register && ([...password].length < 8 || new TextEncoder().encode(password).length > 72)) {
-      setError("Mật khẩu cần ít nhất 8 ký tự và tối đa 72 byte."); return;
+      setError("Mật khẩu cần tối thiểu 8 ký tự và không quá dài."); return;
     }
     setBusy(true);
     setError("");
@@ -37,7 +37,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
     <h1>{title}</h1>
     <label>Email<input type="email" name="email" autoComplete="email" required/></label>
     <label>Mật khẩu<input type="password" name="password" autoComplete={register ? "new-password" : "current-password"} required/></label>
-    {register && <small>Ít nhất 8 ký tự, tối đa 72 byte.</small>}
+    {register && <small>Tối thiểu 8 ký tự.</small>}
     {error && <p role="alert">{error}</p>}
     <button className="primary" disabled={busy}>{busy ? "Đang xử lý…" : title}</button>
     <Link href={register ? "/login" : "/register"}>{register ? "Đã có tài khoản? Đăng nhập" : "Chưa có tài khoản? Đăng ký"}</Link>

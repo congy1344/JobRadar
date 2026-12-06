@@ -25,8 +25,10 @@ services:
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET}
       VOYAGE_API_KEY: ${VOYAGE_API_KEY:-}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       CRAWL_CRON: "${CRAWL_CRON:-0 0 */6 * * *}"
       CRAWL_ON_STARTUP: "${CRAWL_ON_STARTUP:-false}"
+      CRAWL_TRIGGER_SECRET: ${CRAWL_TRIGGER_SECRET:-}
       CORS_ORIGIN: http://localhost:${FRONTEND_PORT:-3000}
     depends_on:
       db:

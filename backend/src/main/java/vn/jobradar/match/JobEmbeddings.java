@@ -33,15 +33,18 @@ public class JobEmbeddings {
 
     public void embed(List<Job> batch) {
         if (!voyage.enabled() || batch.isEmpty()) return;
-        try {
-            var inputs = batch.stream().map(j -> Voyage.trim(jobText(j), 8000)).toList();
-            var vectors = voyage.embed(inputs, "document");
-            for (int i = 0; i < batch.size(); i++) {
-                db.sql("update job set embedding = ?::vector where id = ? and embedding is null")
-                        .param(vectors.get(i)).param(batch.get(i).getId()).update();
+        for (int from = 0; from < batch.size(); from += Voyage.BATCH) {
+            var chunk = batch.subList(from, Math.min(from + Voyage.BATCH, batch.size()));
+            try {
+                var inputs = chunk.stream().map(j -> Voyage.trim(jobText(j), 8000)).toList();
+                var vectors = voyage.embed(inputs, "document");
+                for (int i = 0; i < chunk.size(); i++) {
+                    db.sql("update job set embedding = ?::vector where id = ? and embedding is null")
+                            .param(vectors.get(i)).param(chunk.get(i).getId()).update();
+                }
+            } catch (RuntimeException e) {
+                log.warn("Could not embed {} jobs: {}", chunk.size(), e.getMessage());
             }
-        } catch (RuntimeException e) {
-            log.warn("Could not embed {} jobs: {}", batch.size(), e.getMessage());
         }
     }
 

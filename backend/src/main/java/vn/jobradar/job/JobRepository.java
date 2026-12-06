@@ -5,8 +5,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 
-import java.util.Optional;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 
 public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificationExecutor<Job> {
 
@@ -23,14 +24,19 @@ public interface JobRepository extends JpaRepository<Job, Long>, JpaSpecificatio
         return (root, query, cb) -> {
             var p = cb.conjunction();
             if (level != null) p = cb.and(p, cb.equal(root.get("level"), level));
-            if (district != null) p = cb.and(p, cb.equal(root.get("district"), district));
+            if (district != null && !district.isBlank())
+                p = cb.and(p, cb.equal(cb.lower(root.get("district")), district.toLowerCase(Locale.ROOT)));
             // salary_max null = "negotiable", keep those in
             if (minSalary != null) p = cb.and(p, cb.or(cb.isNull(root.get("salaryMax")),
                     cb.greaterThanOrEqualTo(root.get("salaryMax"), minSalary)));
             if (q != null && !q.isBlank()) {
-                var like = "%" + q.toLowerCase() + "%";
-                p = cb.and(p, cb.or(cb.like(cb.lower(root.get("title")), like),
-                        cb.like(cb.lower(root.get("company")), like)));
+                var escaped = q.toLowerCase(Locale.ROOT)
+                        .replace("\\", "\\\\")
+                        .replace("%", "\\%")
+                        .replace("_", "\\_");
+                var like = "%" + escaped + "%";
+                p = cb.and(p, cb.or(cb.like(cb.lower(root.get("title")), like, '\\'),
+                        cb.like(cb.lower(root.get("company")), like, '\\')));
             }
             return p;
         };
