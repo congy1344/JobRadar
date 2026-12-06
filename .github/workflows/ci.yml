@@ -14,7 +14,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - run: mvn -B clean test
+      - run: mvn -B -s maven-settings.xml clean test || mvn -B -U clean test
         working-directory: backend
 
   frontend:

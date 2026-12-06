@@ -1,8 +1,8 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
-COPY pom.xml .
+COPY pom.xml maven-settings.xml ./
 COPY src src
-RUN mvn -q -B -DskipTests package || (sleep 15 && mvn -q -B -U -DskipTests package)
+RUN mvn -q -B -s maven-settings.xml -DskipTests package || (sleep 10 && mvn -q -B -U -DskipTests package)
 
 FROM eclipse-temurin:21-jre
 RUN apt-get update && apt-get install -y --no-install-recommends curl \
