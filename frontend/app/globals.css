@@ -205,6 +205,10 @@ button:disabled { cursor: wait; opacity: .65; }
 .bento { grid-template-columns: repeat(4, minmax(0,1fr)); grid-auto-rows: minmax(88px, auto); }
 .tile { min-width: 0; border-radius: 22px; padding: clamp(18px, 2vw, 26px); }
 .overview { grid-area: span 2 / span 2; }
+.company-header { display: flex; align-items: center; gap: 12px; }
+.company-logo { width: 42px; height: 42px; object-fit: contain; border-radius: 12px; background: white; padding: 4px; border: 1px solid var(--line); flex-shrink: 0; }
+.company a { min-height: 0; min-width: 0; text-decoration: none; }
+.company a:hover { text-decoration: underline; }
 .overview h1 { margin: 12px 0 24px; }
 .overview h2 { margin-bottom: 8px; font-size: 1rem; }
 .location { grid-row: span 2; display: grid; align-content: space-between; gap: 16px; background: var(--ink); color: white; }
@@ -213,9 +217,16 @@ button:disabled { cursor: wait; opacity: .65; }
 dd { margin-top: 4px; }
 .compensation { background: #dff5e7; color: #0d4a27; }
 .compensation dt { color: inherit; }
-.publication, .description { grid-column: 1 / -1; }
+.job-facts, .publication, .description { grid-column: 1 / -1; }
+.job-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px 24px; }
+.job-facts dd { font-weight: 500; }
 .publication, .publication dl { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 16px 32px; }
-.description p { white-space: pre-line; max-width: 74ch; margin-top: 12px; }
+.desc-content { display: grid; gap: 12px; max-width: 74ch; margin-top: 14px; line-height: 1.65; }
+.desc-content p { white-space: pre-line; }
+.desc-heading { font-size: 1.05rem; font-weight: 700; letter-spacing: -.02em; margin-top: 8px; }
+.desc-heading:first-child { margin-top: 0; }
+.desc-list { margin: 0; padding-left: 1.35em; display: grid; gap: 6px; }
+.desc-list li::marker { color: var(--secondary); }
 .match { grid-template-columns: minmax(106px, 1fr) minmax(0, 4fr); margin-top: 16px; }
 .match-score { display: grid; align-content: center; background: #2f6bff; color: white; }
 .explanation { grid-column: 1 / -1; }

@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -28,7 +29,8 @@ class CrawlController {
     }
 
     @PostMapping("/crawl")
-    ResponseEntity<Map<String, String>> crawl(@RequestHeader(value = "X-Crawl-Secret", required = false) String provided) {
+    ResponseEntity<Map<String, String>> crawl(@RequestHeader(value = "X-Crawl-Secret", required = false) String provided,
+                                              @RequestParam(defaultValue = "false") boolean refresh) {
         if (secret.isBlank()) {
             throw new ResponseStatusException(SERVICE_UNAVAILABLE, "Crawl trigger is not configured");
         }
@@ -36,7 +38,7 @@ class CrawlController {
                 secret.getBytes(StandardCharsets.UTF_8), provided.getBytes(StandardCharsets.UTF_8))) {
             throw new ResponseStatusException(UNAUTHORIZED);
         }
-        boolean started = crawler.triggerAsync();
+        boolean started = crawler.triggerAsync(refresh);
         return ResponseEntity.accepted().body(Map.of("status", started ? "started" : "already_running"));
     }
 }

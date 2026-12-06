@@ -3,7 +3,17 @@ import { notFound } from "next/navigation";
 import { Skills } from "@/components/JobCard";
 import SaveButton from "@/components/SaveButton";
 import { ApiError, errorText, getJob } from "@/lib/api";
-import { date, salary } from "@/lib/format";
+import { date, parseDescription, salary, type DescriptionBlock } from "@/lib/format";
+
+function RichBlocks({ blocks }: { blocks: DescriptionBlock[] }) {
+  return <div className="desc-content">
+    {blocks.map((block, index) => {
+      if (block.type === "heading") return <h3 className="desc-heading" key={index}>{block.text}</h3>;
+      if (block.type === "list") return <ul className="desc-list" key={index}>{block.items.map((item, i) => <li key={i}>{item}</li>)}</ul>;
+      return <p key={index}>{block.text}</p>;
+    })}
+  </div>;
+}
 
 export default async function Detail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -14,11 +24,28 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
     if (error instanceof ApiError && [400, 404].includes(error.status)) notFound();
     return <><h1>Chi tiết việc làm</h1><p className="notice" role="alert">{errorText(error)}</p></>;
   }
+
+  const parsedDescription = parseDescription(job.description);
+  const parsedBenefits = parseDescription(job.benefits);
+  const employmentType = job.employmentType || parsedDescription.meta.employmentType;
+  const experience = job.experience || parsedDescription.meta.experience;
+  const industry = job.industry || parsedDescription.meta.industry;
+  const hasLogo = Boolean(job.companyLogo && /^https?:\/\//i.test(job.companyLogo));
+  const hasCompanyUrl = Boolean(job.companyUrl && /^https?:\/\//i.test(job.companyUrl));
+
   return <article>
     <Link className="back" href="/">← Tìm việc IT</Link>
     <div className="bento">
       <section className="glass tile overview">
-        <p className="company">{job.company || "Chưa rõ công ty"}</p>
+        <div className="company-header">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {hasLogo && <img className="company-logo" src={job.companyLogo!} alt={job.company || "Logo công ty"}/>}
+          <p className="company">
+            {hasCompanyUrl
+              ? <a href={job.companyUrl!} target="_blank" rel="noopener noreferrer">{job.company || "Trang công ty ↗"}</a>
+              : (job.company || "Chưa rõ công ty")}
+          </p>
+        </div>
         <h1>{job.title}</h1>
         <h2>Kỹ năng</h2>{job.skills.length ? <Skills skills={job.skills}/> : <p>Chưa cập nhật</p>}
       </section>
@@ -29,6 +56,12 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
       </dl>
       <dl className="tile compensation"><dt>Mức lương</dt><dd>{salary(job)}</dd></dl>
       <dl className="glass tile" data-level={job.level ?? "UNKNOWN"}><dt>Cấp bậc</dt><dd className="level" data-level={job.level ?? "UNKNOWN"}>{job.level || "Chưa cập nhật"}</dd></dl>
+      <dl className="glass tile job-facts">
+        <div><dt>Hình thức</dt><dd>{employmentType || "Chưa cập nhật"}</dd></div>
+        <div><dt>Kinh nghiệm</dt><dd>{experience || "Chưa cập nhật"}</dd></div>
+        <div><dt>Hạn nộp</dt><dd>{date(job.validThrough)}</dd></div>
+        <div><dt>Ngành nghề</dt><dd>{industry || "Chưa cập nhật"}</dd></div>
+      </dl>
       <div className="glass tile publication">
         <dl>
           <div><dt>Nguồn tin</dt><dd>{job.source || "Chưa cập nhật"}</dd></div>
@@ -41,7 +74,9 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
         </div>
       </div>
       <section className="glass tile description"><h2>Mô tả công việc</h2>
-        <p>{job.description || "Chưa có mô tả."}</p></section>
+        {parsedDescription.blocks.length ? <RichBlocks blocks={parsedDescription.blocks}/> : <p>Chưa có mô tả.</p>}</section>
+      {parsedBenefits.blocks.length > 0 && <section className="glass tile description"><h2>Phúc lợi</h2>
+        <RichBlocks blocks={parsedBenefits.blocks}/></section>}
     </div>
   </article>;
 }

@@ -16,6 +16,13 @@ export interface Job {
   lng: number | null;
   skills: string[];
   description: string | null;
+  employmentType?: string | null;
+  validThrough?: string | null;
+  experience?: string | null;
+  industry?: string | null;
+  companyLogo?: string | null;
+  companyUrl?: string | null;
+  benefits?: string | null;
   postedAt: string | null;
   crawledAt: string;
 }

@@ -4,19 +4,30 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
+import org.jsoup.nodes.Node;
+import org.jsoup.nodes.TextNode;
+import org.jsoup.parser.Parser;
 import vn.jobradar.job.Job;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Optional;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import java.util.regex.Pattern;
 
 /**
- * Reads the schema.org JobPosting JSON-LD that both TopDev and ITviec embed in job pages.
+ * Reads the schema.org JobPosting JSON-LD that job boards embed in job pages.
  * One parser for every source: sources differ only in how job links are found.
  */
 public final class JobPostingParser {
@@ -24,6 +35,22 @@ public final class JobPostingParser {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final ZoneId VN = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final Pattern SENIOR = Pattern.compile("\\b(senior|sr|lead|leader|manager|principal|head|architect|truong)\\b");
+    private static final Pattern HTML_TAG = Pattern.compile("<[a-zA-Z!/][^>]*>");
+    private static final Pattern ESCAPED_TAG = Pattern.compile("&lt;[a-zA-Z!/]");
+    private static final Pattern LEADING_BULLET = Pattern.compile("^[\\-•*–+]+\\s*");
+    private static final Pattern TRAILING_META_START = Pattern.compile(
+            "(?is)(?:^|\\s+)(Ngành nghề\\s*:.*)$");
+    private static final Pattern META_FIELD = Pattern.compile(
+            "(?is)(Ngành nghề|Kinh nghiệm|Cấp bậc|Hình thức|Địa điểm)\\s*:\\s*(.*?)(?=(?:\\s+(?:Ngành nghề|Kinh nghiệm|Cấp bậc|Hình thức|Địa điểm)\\s*:)|$)");
+    private static final Pattern GARBAGE_VALUE = Pattern.compile("(?i)^(?:null(?:\\s+năm)?|chưa cập nhật|n/a|-+)$");
+
+    private static final Map<String, String> EMPLOYMENT_TYPES = Map.of(
+            "FULL_TIME", "Toàn thời gian",
+            "PART_TIME", "Bán thời gian",
+            "INTERN", "Thực tập",
+            "CONTRACTOR", "Hợp đồng",
+            "TEMPORARY", "Hợp đồng"
+    );
 
     private JobPostingParser() {}
 
@@ -45,14 +72,37 @@ public final class JobPostingParser {
         job.setSource(source);
         job.setUrl(url);
         job.setTitle(n.path("title").asText().trim());
-        job.setCompany(text(n.path("hiringOrganization").path("name")));
-        job.setDescription(Jsoup.parse(n.path("description").asText("")).text());
+
+        JsonNode org = n.path("hiringOrganization");
+        job.setCompany(text(org.path("name")));
+        job.setCompanyLogo(httpUrl(org.path("logo").isObject() ? text(org.path("logo").path("url")) : text(org.path("logo"))));
+        job.setCompanyUrl(httpUrl(text(org.path("sameAs"))));
+
+        String rawDescription = formatHtml(text(n.path("description")));
+        var parsedTail = extractTrailingMeta(rawDescription);
+        String description = parsedTail.cleanText();
+
+        description = appendSectionIfMissing(description, "Trách nhiệm công việc", formatHtml(text(n.path("responsibilities"))));
+        description = appendSectionIfMissing(description, "Yêu cầu ứng viên", formatHtml(text(n.path("qualifications"))));
+        job.setDescription(description);
 
         String skills = n.path("skills").asText("");
         job.setSkills(Arrays.stream(skills.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList());
 
-        String posted = text(n.path("datePosted"));
-        if (posted != null) job.setPostedAt(LocalDate.parse(posted.substring(0, 10)).atStartOfDay(VN).toInstant());
+        job.setPostedAt(parseDate(text(n.path("datePosted"))));
+        job.setValidThrough(parseDate(text(n.path("validThrough"))));
+
+        String employment = employmentType(n.path("employmentType"));
+        job.setEmploymentType(employment != null ? employment : parsedTail.fields().get("Hình thức"));
+
+        String industry = joinTextList(n.path("industry"));
+        job.setIndustry(industry != null ? industry : parsedTail.fields().get("Ngành nghề"));
+
+        JsonNode months = n.path("experienceRequirements").path("monthsOfExperience");
+        String experience = formatExperience(months);
+        job.setExperience(experience != null ? experience : parsedTail.fields().get("Kinh nghiệm"));
+
+        job.setBenefits(formatHtml(text(n.path("jobBenefits"))));
 
         // jobLocation is an object on TopDev, an array on ITviec
         JsonNode loc = n.path("jobLocation");
@@ -67,8 +117,208 @@ public final class JobPostingParser {
         job.setSalaryMin(salary.min());
         job.setSalaryMax(salary.max());
 
-        job.setLevel(level(job.getTitle(), n.path("experienceRequirements").path("monthsOfExperience")));
+        job.setLevel(level(job.getTitle(), months));
         return job;
+    }
+
+    static String formatHtml(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String input = raw.trim();
+        if (ESCAPED_TAG.matcher(input).find()) {
+            input = Parser.unescapeEntities(input, false);
+        }
+        if (!HTML_TAG.matcher(input).find()) {
+            return normalizePlainLines(input);
+        }
+        Document doc = Jsoup.parseBodyFragment(input);
+        var out = new StringBuilder();
+        appendNodes(doc.body().childNodes(), out, false);
+        return normalizePlainLines(out.toString());
+    }
+
+    private static void appendNodes(List<Node> nodes, StringBuilder out, boolean inListItem) {
+        for (Node node : nodes) {
+            if (node instanceof TextNode textNode) {
+                String chunk = textNode.getWholeText().replaceAll("[ \\t\\u00A0\\r\\n]+", " ");
+                if (!chunk.isEmpty()) out.append(chunk);
+            } else if (node instanceof Element el) {
+                String tag = el.tagName().toLowerCase(Locale.ROOT);
+                switch (tag) {
+                    case "br" -> out.append('\n');
+                    case "h1", "h2", "h3", "h4", "h5", "h6" -> {
+                        String heading = normalizeInline(el.text());
+                        if (!heading.isEmpty()) {
+                            ensureBreak(out, 2);
+                            out.append("### ").append(heading);
+                            ensureBreak(out, 1);
+                        }
+                    }
+                    case "li" -> {
+                        StringBuilder item = new StringBuilder();
+                        appendNodes(el.childNodes(), item, true);
+                        String cleaned = cleanListItem(item.toString());
+                        if (!cleaned.isEmpty()) {
+                            ensureBreak(out, 1);
+                            out.append("- ").append(cleaned);
+                        }
+                    }
+                    case "ul", "ol" -> {
+                        ensureBreak(out, inListItem ? 1 : 2);
+                        appendNodes(el.childNodes(), out, inListItem);
+                        ensureBreak(out, inListItem ? 1 : 2);
+                    }
+                    case "p", "div", "section", "article", "tr", "blockquote" -> {
+                        int before = out.length();
+                        ensureBreak(out, inListItem ? 1 : 2);
+                        int start = out.length();
+                        appendNodes(el.childNodes(), out, inListItem);
+                        if (out.substring(start).isBlank()) {
+                            out.setLength(before);
+                        } else {
+                            ensureBreak(out, inListItem ? 1 : 2);
+                        }
+                    }
+                    case "td", "th" -> {
+                        appendNodes(el.childNodes(), out, inListItem);
+                        if (!out.isEmpty() && out.charAt(out.length() - 1) != ' ') out.append(' ');
+                    }
+                    default -> appendNodes(el.childNodes(), out, inListItem);
+                }
+            }
+        }
+    }
+
+    private static String cleanListItem(String raw) {
+        String normalized = normalizePlainLines(raw);
+        if (normalized == null) return "";
+        return LEADING_BULLET.matcher(normalized).replaceFirst("").strip();
+    }
+
+    private static void ensureBreak(StringBuilder out, int count) {
+        if (out.isEmpty()) return;
+        int existing = 0;
+        for (int i = out.length() - 1; i >= 0 && out.charAt(i) == '\n'; i--) existing++;
+        while (existing < count) {
+            out.append('\n');
+            existing++;
+        }
+    }
+
+    private static String normalizeInline(String text) {
+        return text == null ? "" : text.replaceAll("[ \\t\\u00A0\\r\\n]+", " ").strip();
+    }
+
+    private static String normalizePlainLines(String text) {
+        String joined = Arrays.stream(text.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1))
+                .map(line -> line.replaceAll("[ \\t\\u00A0]+", " ").strip())
+                .collect(Collectors.joining("\n"))
+                .replaceAll("\n{3,}", "\n\n")
+                .strip();
+        return joined.isEmpty() ? null : joined;
+    }
+
+    private record TrailingMeta(String cleanText, Map<String, String> fields) {}
+
+    private static TrailingMeta extractTrailingMeta(String description) {
+        if (description == null || description.isBlank()) return new TrailingMeta(description, Map.of());
+        Matcher tailMatcher = TRAILING_META_START.matcher(description);
+        if (!tailMatcher.find()) return new TrailingMeta(description, Map.of());
+
+        String tail = tailMatcher.group(1);
+        Map<String, String> fields = new LinkedHashMap<>();
+        Matcher fieldMatcher = META_FIELD.matcher(tail);
+        int matches = 0;
+        while (fieldMatcher.find()) {
+            matches++;
+            String label = canonicalMetaLabel(fieldMatcher.group(1));
+            String value = cleanMetaValue(fieldMatcher.group(2));
+            if (label != null && value != null) fields.putIfAbsent(label, value);
+        }
+        // Only strip when it genuinely looks like a CareerViet metadata footer (2+ structured labels).
+        if (matches < 2) return new TrailingMeta(description, Map.of());
+        String clean = description.substring(0, tailMatcher.start()).strip();
+        return new TrailingMeta(clean.isEmpty() ? null : clean, fields);
+    }
+
+    private static String canonicalMetaLabel(String raw) {
+        return switch (raw.trim().toLowerCase(Locale.ROOT)) {
+            case "ngành nghề" -> "Ngành nghề";
+            case "kinh nghiệm" -> "Kinh nghiệm";
+            case "cấp bậc" -> "Cấp bậc";
+            case "hình thức" -> "Hình thức";
+            case "địa điểm" -> "Địa điểm";
+            default -> null;
+        };
+    }
+
+    private static String cleanMetaValue(String raw) {
+        if (raw == null) return null;
+        String cleaned = raw.replaceAll("\\s*,\\s*", ", ").replaceAll("\\s+", " ").strip();
+        if (cleaned.isEmpty() || GARBAGE_VALUE.matcher(cleaned).matches()) return null;
+        return cleaned;
+    }
+
+    private static String appendSectionIfMissing(String base, String heading, String section) {
+        if (section == null || section.isBlank()) return base;
+        if (base == null || base.isBlank()) return "### " + heading + "\n" + section;
+        if (base.contains(section)) return base;
+        return base + "\n\n### " + heading + "\n" + section;
+    }
+
+    private static Instant parseDate(String raw) {
+        if (raw == null || raw.length() < 10) return null;
+        try {
+            return LocalDate.parse(raw.substring(0, 10)).atStartOfDay(VN).toInstant();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String employmentType(JsonNode node) {
+        List<String> values = new ArrayList<>();
+        if (node.isArray()) {
+            for (var item : node) addEmployment(item.asText(""), values);
+        } else if (node.isTextual()) {
+            for (String part : node.asText("").split(",")) addEmployment(part, values);
+        }
+        return values.isEmpty() ? null : values.stream().distinct().collect(Collectors.joining(", "));
+    }
+
+    private static void addEmployment(String raw, List<String> out) {
+        String key = raw.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
+        if (key.isEmpty() || "OTHER".equals(key)) return;
+        out.add(EMPLOYMENT_TYPES.getOrDefault(key, raw.trim()));
+    }
+
+    private static String joinTextList(JsonNode node) {
+        List<String> values = new ArrayList<>();
+        if (node.isArray()) {
+            for (var item : node) {
+                String v = text(item);
+                if (v != null) values.add(v);
+            }
+        } else {
+            String v = text(node);
+            if (v != null) values.add(v);
+        }
+        return values.isEmpty() ? null : values.stream().distinct().collect(Collectors.joining(", "));
+    }
+
+    private static String formatExperience(JsonNode months) {
+        if (!months.isNumber()) return null;
+        int m = months.asInt();
+        if (m < 0) return null;
+        if (m == 0) return "Không yêu cầu kinh nghiệm";
+        if (m < 12) return m + " tháng";
+        int years = m / 12;
+        int rem = m % 12;
+        return rem == 0 ? years + " năm" : years + " năm " + rem + " tháng";
+    }
+
+    private static String httpUrl(String value) {
+        if (value == null) return null;
+        String lower = value.toLowerCase(Locale.ROOT);
+        return lower.startsWith("https://") || lower.startsWith("http://") ? value : null;
     }
 
     static String joinAddress(String... parts) {

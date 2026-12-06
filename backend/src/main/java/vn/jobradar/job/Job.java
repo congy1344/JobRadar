@@ -38,6 +38,13 @@ public class Job {
     private List<String> skills = new ArrayList<>();
 
     private String description;
+    private String employmentType;
+    private Instant validThrough;
+    private String experience;
+    private String industry;
+    private String companyLogo;
+    private String companyUrl;
+    private String benefits;
     private Instant postedAt;
     private Instant crawledAt = Instant.now();
 
@@ -71,6 +78,20 @@ public class Job {
     public void setSkills(List<String> skills) { this.skills = skills; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
+    public String getEmploymentType() { return employmentType; }
+    public void setEmploymentType(String employmentType) { this.employmentType = employmentType; }
+    public Instant getValidThrough() { return validThrough; }
+    public void setValidThrough(Instant validThrough) { this.validThrough = validThrough; }
+    public String getExperience() { return experience; }
+    public void setExperience(String experience) { this.experience = experience; }
+    public String getIndustry() { return industry; }
+    public void setIndustry(String industry) { this.industry = industry; }
+    public String getCompanyLogo() { return companyLogo; }
+    public void setCompanyLogo(String companyLogo) { this.companyLogo = companyLogo; }
+    public String getCompanyUrl() { return companyUrl; }
+    public void setCompanyUrl(String companyUrl) { this.companyUrl = companyUrl; }
+    public String getBenefits() { return benefits; }
+    public void setBenefits(String benefits) { this.benefits = benefits; }
     public Instant getPostedAt() { return postedAt; }
     public void setPostedAt(Instant postedAt) { this.postedAt = postedAt; }
     public Instant getCrawledAt() { return crawledAt; }

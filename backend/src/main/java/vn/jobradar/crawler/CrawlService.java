@@ -15,9 +15,11 @@ import vn.jobradar.job.JobRepository;
 import vn.jobradar.match.JobEmbeddings;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -83,10 +85,15 @@ public class CrawlService {
 
     /** Starts an asynchronous crawl and embedding backfill if one is not already running. */
     public boolean triggerAsync() {
+        return triggerAsync(false);
+    }
+
+    /** Starts an asynchronous crawl, optionally re-fetching existing jobs to refresh details. */
+    public boolean triggerAsync(boolean refresh) {
         if (!crawling.compareAndSet(false, true)) return false;
         Thread.ofVirtual().name("manual-crawl").start(() -> {
             try {
-                crawlAll();
+                crawlAll(refresh);
                 embeddings.backfill();
             } finally {
                 crawling.set(false);
@@ -97,9 +104,13 @@ public class CrawlService {
 
     @Scheduled(cron = "${jobradar.crawl.cron:0 0 */6 * * *}", zone = "Asia/Ho_Chi_Minh")
     public synchronized void crawlAll() {
+        crawlAll(false);
+    }
+
+    public synchronized void crawlAll(boolean refresh) {
         for (var source : SOURCES) {
             try {
-                crawl(source);
+                crawl(source, refresh);
             } catch (Exception e) {
                 log.error("crawl {} failed", source.name(), e); // one broken source must not stop the others
             }
@@ -122,6 +133,10 @@ public class CrawlService {
     }
 
     void crawl(Source source) {
+        crawl(source, false);
+    }
+
+    void crawl(Source source, boolean refresh) {
         Set<String> links = new LinkedHashSet<>();
         for (var listing : source.listingUrls()) {
             String html = fetch(listing).body();
@@ -131,21 +146,29 @@ public class CrawlService {
         }
 
         List<Job> added = new ArrayList<>();
+        int updated = 0;
         for (var url : links) {
-            if (skipped.contains(url) || jobs.findByUrl(url).isPresent()) continue;
+            if (skipped.contains(url)) continue;
+            var existingOpt = jobs.findByUrl(url);
+            if (!refresh && existingOpt.isPresent()) continue;
             try {
-                var job = JobPostingParser.parse(source.name(), url, fetch(url).parse());
-                if (job.isPresent() && job.get().getLevel() != null
-                        && Normalizer.isIt(job.get().getTitle(), job.get().getSkills())) {
-                    try {
-                        geocoder.geocode(job.get());
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        log.warn("Geocoding interrupted for {}", url);
-                    } catch (Exception e) {
-                        log.warn("Geocoding failed for {}: {}", url, e.getMessage());
+                var parsedOpt = JobPostingParser.parse(source.name(), url, fetch(url).parse());
+                if (parsedOpt.isPresent() && parsedOpt.get().getLevel() != null
+                        && Normalizer.isIt(parsedOpt.get().getTitle(), parsedOpt.get().getSkills())) {
+                    Job parsed = parsedOpt.get();
+                    if (existingOpt.isPresent()) {
+                        Job existing = existingOpt.get();
+                        boolean addressChanged = !Objects.equals(existing.getAddress(), parsed.getAddress());
+                        copyDetails(existing, parsed);
+                        if (existing.getLat() == null || addressChanged) {
+                            safeGeocode(existing, url);
+                        }
+                        jobs.save(existing);
+                        updated++;
+                    } else {
+                        safeGeocode(parsed, url);
+                        added.add(jobs.save(parsed));
                     }
-                    added.add(jobs.save(job.get()));
                 } else {
                     if (skipped.size() >= MAX_SKIPPED) skipped.clear();
                     skipped.add(url);
@@ -155,7 +178,40 @@ public class CrawlService {
             }
         }
         embeddings.embed(added);
-        log.info("crawl {}: {} links, {} new jobs", source.name(), links.size(), added.size());
+        log.info("crawl {} (refresh={}): {} links, {} new, {} updated", source.name(), refresh, links.size(), added.size(), updated);
+    }
+
+    private void safeGeocode(Job job, String url) {
+        try {
+            geocoder.geocode(job);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            log.warn("Geocoding interrupted for {}", url);
+        } catch (Exception e) {
+            log.warn("Geocoding failed for {}: {}", url, e.getMessage());
+        }
+    }
+
+    private static void copyDetails(Job target, Job parsed) {
+        target.setTitle(parsed.getTitle());
+        target.setCompany(parsed.getCompany());
+        target.setLevel(parsed.getLevel());
+        target.setSalaryMin(parsed.getSalaryMin());
+        target.setSalaryMax(parsed.getSalaryMax());
+        target.setDistrict(parsed.getDistrict());
+        target.setRegion(parsed.getRegion());
+        target.setAddress(parsed.getAddress());
+        target.setSkills(parsed.getSkills());
+        target.setDescription(parsed.getDescription());
+        target.setEmploymentType(parsed.getEmploymentType());
+        target.setValidThrough(parsed.getValidThrough());
+        target.setExperience(parsed.getExperience());
+        target.setIndustry(parsed.getIndustry());
+        target.setCompanyLogo(parsed.getCompanyLogo());
+        target.setCompanyUrl(parsed.getCompanyUrl());
+        target.setBenefits(parsed.getBenefits());
+        target.setPostedAt(parsed.getPostedAt());
+        target.setCrawledAt(Instant.now());
     }
 
     /** Polite GET: fixed delay before every request (= per-source rate limit, sources run one at a time), one retry. */
