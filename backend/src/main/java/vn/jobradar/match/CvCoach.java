@@ -6,6 +6,8 @@ import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.StopReason;
 import com.fasterxml.jackson.annotation.JsonPropertyDescription;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -56,6 +58,7 @@ public class CvCoach {
             "required", List.of("score", "matchedSkills", "missingSkills", "cvSuggestions", "summary")
     );
 
+    private static final Logger log = LoggerFactory.getLogger(CvCoach.class);
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final ObjectMapper json;
     private final AnthropicClient client;
@@ -71,10 +74,12 @@ public class CvCoach {
             @Value("${jobradar.gemini.chat-model:gemini-2.5-flash}") String geminiModel,
             @Value("${jobradar.gemini.base-url:https://generativelanguage.googleapis.com}") String geminiBase) {
         this.json = json;
-        this.client = key.isBlank() ? null : AnthropicOkHttpClient.builder().apiKey(key).build();
+        String cleanKey = key == null ? "" : key.strip();
+        this.client = cleanKey.isBlank() ? null : AnthropicOkHttpClient.builder().apiKey(cleanKey).build();
         this.model = model;
-        this.geminiKey = geminiKey;
-        this.geminiModel = geminiModel.startsWith("models/") ? geminiModel.substring("models/".length()) : geminiModel;
+        this.geminiKey = geminiKey == null ? "" : geminiKey.strip();
+        String trimmedModel = geminiModel.strip();
+        this.geminiModel = trimmedModel.startsWith("models/") ? trimmedModel.substring("models/".length()) : trimmedModel;
         this.geminiBase = URI.create(geminiBase.endsWith("/") ? geminiBase : geminiBase + "/");
     }
 
@@ -102,6 +107,7 @@ public class CvCoach {
             Thread.currentThread().interrupt();
             throw new ResponseStatusException(BAD_GATEWAY, "Explanation request interrupted", e);
         } catch (IOException | RuntimeException e) {
+            log.warn("AI explanation failed: {}", e.getMessage());
             throw new ResponseStatusException(BAD_GATEWAY, "Could not generate explanation", e);
         }
     }
@@ -121,6 +127,7 @@ public class CvCoach {
                 "systemInstruction", Map.of("parts", List.of(Map.of("text", SYSTEM_PROMPT))),
                 "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", content)))),
                 "generationConfig", Map.of(
+                        "thinkingConfig", Map.of("thinkingBudget", 0),
                         "responseMimeType", "application/json",
                         "maxOutputTokens", 4096,
                         "responseSchema", GEMINI_SCHEMA
@@ -131,18 +138,42 @@ public class CvCoach {
                 .header("x-goog-api-key", geminiKey).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload))).build();
         var response = http.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() != 200) throw new IOException("Gemini HTTP " + response.statusCode());
+        if (response.statusCode() != 200) {
+            log.warn("Gemini explain failed with HTTP {}: {}", response.statusCode(), snippet(response.body()));
+            if (response.statusCode() == 429) {
+                throw new ResponseStatusException(TOO_MANY_REQUESTS, "Gemini rate limit reached");
+            }
+            throw new IOException("Gemini HTTP " + response.statusCode());
+        }
         var root = json.readTree(response.body());
         var firstCandidate = root.path("candidates").path(0);
         String finishReason = firstCandidate.path("finishReason").asText("");
         if (GEMINI_REFUSALS.contains(finishReason))
             throw new ResponseStatusException(BAD_GATEWAY, "AI declined this comparison");
         for (var part : firstCandidate.path("content").path("parts")) {
+            if (part.path("thought").asBoolean(false)) continue;
             var textNode = part.path("text");
-            if (textNode.isTextual() && !textNode.asText().isBlank())
-                return json.readValue(textNode.asText(), Explanation.class);
+            if (textNode.isTextual() && !textNode.asText().isBlank()) {
+                return json.readValue(stripFence(textNode.asText()), Explanation.class);
+            }
         }
-        throw new IOException("Missing Gemini response content");
+        throw new IOException("Missing Gemini response content (finishReason=" + finishReason + ")");
+    }
+
+    private static String stripFence(String text) {
+        String s = text.strip();
+        if (s.startsWith("```")) {
+            int newline = s.indexOf('\n');
+            if (newline != -1) s = s.substring(newline + 1);
+            if (s.endsWith("```")) s = s.substring(0, s.length() - 3);
+        }
+        return s.strip();
+    }
+
+    private static String snippet(String body) {
+        if (body == null) return "";
+        String clean = body.replaceAll("\\s+", " ").strip();
+        return clean.length() <= 300 ? clean : clean.substring(0, 300) + "...";
     }
 
     private static String escape(String text) {

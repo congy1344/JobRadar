@@ -2,6 +2,8 @@ package vn.jobradar.match;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -19,6 +21,8 @@ import static org.springframework.http.HttpStatus.*;
 class Voyage {
     static final int BATCH = 64;
     static final int DIMENSIONS = 1024;
+    static final int GEMINI_MAX_CHARS = 4000;
+    private static final Logger log = LoggerFactory.getLogger(Voyage.class);
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private final ObjectMapper json;
     private final String key;
@@ -35,11 +39,12 @@ class Voyage {
            @Value("${jobradar.gemini.embed-model:gemini-embedding-001}") String geminiModel,
            @Value("${jobradar.gemini.base-url:https://generativelanguage.googleapis.com}") String geminiBase) {
         this.json = json;
-        this.key = key;
+        this.key = key == null ? "" : key.strip();
         this.model = model;
         this.endpoint = URI.create(base).resolve("/v1/embeddings");
-        this.geminiKey = geminiKey;
-        this.geminiModel = geminiModel.startsWith("models/") ? geminiModel.substring("models/".length()) : geminiModel;
+        this.geminiKey = geminiKey == null ? "" : geminiKey.strip();
+        String trimmedModel = geminiModel.strip();
+        this.geminiModel = trimmedModel.startsWith("models/") ? trimmedModel.substring("models/".length()) : trimmedModel;
         this.geminiBase = URI.create(geminiBase.endsWith("/") ? geminiBase : geminiBase + "/");
     }
 
@@ -64,10 +69,13 @@ class Voyage {
         try {
             if (!key.isBlank()) return embedVoyage(input, type);
             return embedGemini(input, type);
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new ResponseStatusException(BAD_GATEWAY, "Embedding request interrupted", e);
         } catch (IOException e) {
+            log.warn("Embedding failed: {}", e.getMessage());
             throw new ResponseStatusException(BAD_GATEWAY, "Could not generate embedding", e);
         }
     }
@@ -96,7 +104,7 @@ class Voyage {
         String taskType = "query".equals(type) ? "RETRIEVAL_QUERY" : "RETRIEVAL_DOCUMENT";
         var requests = input.stream().map(text -> Map.of(
                 "model", "models/" + geminiModel,
-                "content", Map.of("parts", List.of(Map.of("text", text))),
+                "content", Map.of("parts", List.of(Map.of("text", trim(text, GEMINI_MAX_CHARS)))),
                 "taskType", taskType,
                 "outputDimensionality", DIMENSIONS
         )).toList();
@@ -106,7 +114,13 @@ class Voyage {
                 .header("x-goog-api-key", geminiKey).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body)).build();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-        if (response.statusCode() != 200) throw new IOException("Gemini HTTP " + response.statusCode());
+        if (response.statusCode() != 200) {
+            log.warn("Gemini embed failed with HTTP {}: {}", response.statusCode(), snippet(response.body()));
+            if (response.statusCode() == 429) {
+                throw new ResponseStatusException(TOO_MANY_REQUESTS, "Gemini rate limit reached");
+            }
+            throw new IOException("Gemini HTTP " + response.statusCode());
+        }
         var embeddings = json.readTree(response.body()).path("embeddings");
         if (!embeddings.isArray() || embeddings.size() != input.size())
             throw new IOException("Invalid Gemini batch response");
@@ -115,6 +129,12 @@ class Voyage {
             vectors[i] = validateVector(embeddings.get(i).path("values"));
         }
         return List.of(vectors);
+    }
+
+    private static String snippet(String body) {
+        if (body == null) return "";
+        String clean = body.replaceAll("\\s+", " ").strip();
+        return clean.length() <= 300 ? clean : clean.substring(0, 300) + "...";
     }
 
     private static String validateVector(JsonNode vector) throws IOException {

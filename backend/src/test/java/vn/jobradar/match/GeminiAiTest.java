@@ -61,9 +61,11 @@ class GeminiAiTest {
             assertThat(req.get(0).path("taskType").asText()).isEqualTo("RETRIEVAL_DOCUMENT");
             assertThat(req.get(0).path("outputDimensionality").asInt()).isEqualTo(1024);
 
-            voyage.embed(List.of("My CV"), "query");
-            assertThat(json.readTree(capturedBody.get()).path("requests").get(0).path("taskType").asText())
-                    .isEqualTo("RETRIEVAL_QUERY");
+            voyage.embed(List.of("x".repeat(6000)), "query");
+            var req2 = json.readTree(capturedBody.get()).path("requests").get(0);
+            assertThat(req2.path("taskType").asText()).isEqualTo("RETRIEVAL_QUERY");
+            assertThat(req2.path("content").path("parts").get(0).path("text").asText())
+                    .hasSize(Voyage.GEMINI_MAX_CHARS);
         } finally {
             server.stop(0);
         }
@@ -74,10 +76,18 @@ class GeminiAiTest {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         var mode = new AtomicReference<>("ok");
         var capturedKey = new AtomicReference<String>();
+        var capturedReq = new AtomicReference<String>();
 
         server.createContext("/v1beta/models/gemini-2.5-flash:generateContent", exchange -> {
             try (exchange) {
                 capturedKey.set(exchange.getRequestHeaders().getFirst("x-goog-api-key"));
+                capturedReq.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                if ("429".equals(mode.get())) {
+                    var err = "{\"error\":{\"code\":429}}".getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(429, err.length);
+                    exchange.getResponseBody().write(err);
+                    return;
+                }
                 Map<String, Object> body;
                 if ("safety".equals(mode.get())) {
                     body = Map.of("candidates", List.of(Map.of("finishReason", "SAFETY")));
@@ -86,7 +96,10 @@ class GeminiAiTest {
                             88, List.of("Java"), List.of("Docker"), List.of("Thêm dự án Spring"), "Khá phù hợp"));
                     body = Map.of("candidates", List.of(Map.of(
                             "finishReason", "STOP",
-                            "content", Map.of("parts", List.of(Map.of("text", payload)))
+                            "content", Map.of("parts", List.of(
+                                    Map.of("thought", true, "text", "internal reasoning"),
+                                    Map.of("text", "```json\n" + payload + "\n```")
+                            ))
                     )));
                 }
                 var bytes = json.writeValueAsBytes(body);
@@ -100,6 +113,8 @@ class GeminiAiTest {
             var coach = new CvCoach(json, "", "claude-opus-5-5", "gem-key", "gemini-2.5-flash", base);
             var explanation = coach.explain("Java Spring CV", "Backend Fresher JD");
             assertThat(capturedKey.get()).isEqualTo("gem-key");
+            assertThat(json.readTree(capturedReq.get()).path("generationConfig").path("thinkingConfig")
+                    .path("thinkingBudget").asInt()).isZero();
             assertThat(explanation.score()).isEqualTo(88);
             assertThat(explanation.matchedSkills()).containsExactly("Java");
             assertThat(explanation.summary()).isEqualTo("Khá phù hợp");
@@ -109,6 +124,12 @@ class GeminiAiTest {
                     .isInstanceOf(ResponseStatusException.class)
                     .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode())
                             .isEqualTo(HttpStatus.BAD_GATEWAY));
+
+            mode.set("429");
+            assertThatThrownBy(() -> coach.explain("CV", "JD"))
+                    .isInstanceOf(ResponseStatusException.class)
+                    .satisfies(ex -> assertThat(((ResponseStatusException) ex).getStatusCode())
+                            .isEqualTo(HttpStatus.TOO_MANY_REQUESTS));
         } finally {
             server.stop(0);
         }
