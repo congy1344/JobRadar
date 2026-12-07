@@ -41,7 +41,7 @@ test("a new user can save and remove a job", async ({ page }) => {
   await page.getByRole("button", { name: "Lưu tin", exact: true }).click();
   const remove = page.getByRole("button", { name: "Bỏ lưu tin" });
   await expect(remove).toBeVisible();
-  const saved = page.getByRole("link", { name: "Tin đã lưu" });
+  const saved = page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name: "Tin đã lưu" });
   await saved.click();
   await expect(page).toHaveURL("/saved");
   await job.click();
