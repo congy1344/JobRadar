@@ -61,7 +61,7 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
   const server = typeof window === "undefined" ? process.env.API_URL : undefined;
   const base = server || process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
   const response = await fetch(base.replace(/\/$/, "") + "/api" + path, {
-    cache: "no-store", signal: AbortSignal.timeout(15000), ...init,
+    cache: "no-store", signal: AbortSignal.timeout(45000), ...init,
   });
   if (!response.ok) {
     let detail: string | undefined;

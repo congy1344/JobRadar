@@ -3,8 +3,11 @@ import { notFound } from "next/navigation";
 import AiMatchButton from "@/components/AiMatchButton";
 import { Skills } from "@/components/JobCard";
 import SaveButton from "@/components/SaveButton";
+import WakeUpNotice from "@/components/WakeUpNotice";
 import { ApiError, errorText, getJob } from "@/lib/api";
 import { date, parseDescription, salary, type DescriptionBlock } from "@/lib/format";
+
+export const maxDuration = 60;
 
 function RichBlocks({ blocks }: { blocks: DescriptionBlock[] }) {
   return <div className="desc-content">
@@ -23,7 +26,7 @@ export default async function Detail({ params }: { params: Promise<{ id: string 
   try { job = await getJob(id); }
   catch (error) {
     if (error instanceof ApiError && [400, 404].includes(error.status)) notFound();
-    return <><h1>Chi tiết việc làm</h1><p className="notice" role="alert">{errorText(error)}</p></>;
+    return <><h1>Chi tiết việc làm</h1><WakeUpNotice message={errorText(error)}/></>;
   }
 
   const parsedDescription = parseDescription(job.description);

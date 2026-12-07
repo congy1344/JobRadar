@@ -17,5 +17,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <NavLink href="/cv">CV của tôi</NavLink><NavLink href="/matches">Việc phù hợp</NavLink><Account/></nav>
     </div></header>
     <main>{children}</main>
+    <footer className="site-footer">
+      <div className="site-footer-inner">
+        <span>JobRadar VN · Việc làm IT cho thực tập sinh &amp; fresher tại Việt Nam</span>
+        <div className="site-footer-links">
+          <Link href="/">Tìm việc</Link>
+          <Link href="/cv">CV của tôi</Link>
+          <Link href="/matches">Việc phù hợp</Link>
+          <Link href="/saved">Tin đã lưu</Link>
+        </div>
+      </div>
+    </footer>
   </body></html>;
 }

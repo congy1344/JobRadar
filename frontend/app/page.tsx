@@ -1,7 +1,11 @@
 import Link from "next/link";
+import { IconFilter, IconSearch, IconSparkles, IconX } from "@/components/Icons";
 import JobCard from "@/components/JobCard";
 import NearMe from "@/components/NearMe";
+import WakeUpNotice from "@/components/WakeUpNotice";
 import { errorText, getFilterOptions, levels, searchJobs } from "@/lib/api";
+
+export const maxDuration = 60;
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -52,14 +56,42 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
     params.set("q", tag);
     return "/?" + params;
   }
+  function removeFilterLink(...keys: string[]) {
+    const params = new URLSearchParams(query);
+    for (const k of keys) params.delete(k);
+    params.delete("page");
+    const qs = params.toString();
+    return qs ? "/?" + qs : "/";
+  }
+
+  const activeChips: Array<{ label: string; href: string }> = [];
+  if (selectedQ) activeChips.push({ label: `Từ khóa: ${selectedQ}`, href: removeFilterLink("q") });
+  if (selectedLevel) activeChips.push({
+    label: `Cấp bậc: ${selectedLevel[0] + selectedLevel.slice(1).toLowerCase()}`,
+    href: removeFilterLink("level"),
+  });
+  if (selectedDistrict) activeChips.push({ label: `Khu vực: ${selectedDistrict}`, href: removeFilterLink("district") });
+  if (minimum) activeChips.push({ label: `Lương: ${minimum}+ triệu`, href: removeFilterLink("salaryMillions") });
+  if (query.has("lat") && query.has("lng")) {
+    activeChips.push({
+      label: `Gần tôi: ${query.get("radiusKm") || "10"} km`,
+      href: removeFilterLink("lat", "lng", "radiusKm"),
+    });
+  }
+
   return <>
     <div className="hero">
-      <h1>Tìm việc IT</h1>
-      <p className="readout" id="results">{result ? `${result.page.totalElements} việc làm` : "Kết quả tìm kiếm"}</p>
+      <div className="hero-title-row">
+        <h1>Tìm việc IT</h1>
+        <p className="readout" id="results" aria-atomic="true">
+          {result ? `${result.page.totalElements} việc làm` : "Kết quả tìm kiếm"}
+        </p>
+      </div>
+      <p className="hero-sub">Tổng hợp việc làm thực tập, fresher và junior IT tại Việt Nam — lọc theo khoảng cách và so khớp CV bằng AI.</p>
     </div>
     <aside className="glass ai-banner" aria-label="Tính năng AI so khớp CV">
       <div className="ai-banner-copy">
-        <span className="ai-badge">AI · Gemini</span>
+        <span className="ai-badge"><IconSparkles size={14}/>AI · Gemini</span>
         <div>
           <strong>So khớp CV &amp; phân tích kỹ năng còn thiếu bằng AI</strong>
           <p>Tải CV PDF để xếp hạng việc phù hợp nhất và nhận gợi ý chỉnh sửa CV cho từng vị trí.</p>
@@ -74,7 +106,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
       <div className="filter-shell">
         <input type="checkbox" id="toggle-filters" className="filter-toggle"/>
         <label htmlFor="toggle-filters" className="glass filter-trigger">
-          <span>Bộ lọc{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span>
+          <span className="meta-icon"><IconFilter size={16}/>Bộ lọc{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}</span>
           <span className="filter-chevron" aria-hidden="true">▾</span>
         </label>
         <form key={query.toString()} className="panel filters" action="/" method="get">
@@ -115,9 +147,22 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
         </form>
       </div>
       <section aria-labelledby="results">
-        {error && <p className="notice" role="alert">{error}</p>}
+        {activeChips.length > 0 && <div className="active-filters" aria-label="Bộ lọc đang áp dụng">
+          {activeChips.map(chip => <Link className="active-chip" key={chip.label} href={chip.href}>
+            <span>{chip.label}</span><IconX size={13}/>
+          </Link>)}
+          <Link className="clear-chips" href="/">Xóa tất cả</Link>
+        </div>}
+        {error && <WakeUpNotice message={error}/>}
         {result && <>
-          {!result.content.length && <p className="notice">Không có việc làm trên trang này. Hãy thử thay đổi bộ lọc.</p>}
+          {!result.content.length && <div className="notice empty-state">
+            <span className="empty-icon"><IconSearch size={22}/></span>
+            <div>
+              <strong>Không tìm thấy việc làm phù hợp</strong>
+              <p>Hãy thử nới lỏng điều kiện lọc hoặc quay lại toàn bộ danh sách tin mới nhất.</p>
+            </div>
+            <Link className="primary" href="/">Xem tất cả việc làm</Link>
+          </div>}
           {result.content.map((job, index) => <JobCard index={index} key={job.id} job={job}/>)}
           {(result.page.totalPages > 1 || result.page.number > 0) && <nav className="pager" aria-label="Phân trang">
             {result.page.number > 0 && <Link href={pageLink(Math.max(0, Math.min(result.page.number, result.page.totalPages) - 1))}>← Trang trước</Link>}
