@@ -11,12 +11,13 @@ export const metadata: Metadata = { title: "JobRadar VN | Việc làm IT", descr
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <html lang="vi" className={ui.className}><body>
+    <a className="skip-link" href="#main">Chuyển đến nội dung chính</a>
     <header className="glass"><div className="bar">
       <Link className="brand" href="/"><i aria-hidden="true"/>JobRadar <small>VN</small></Link>
       <nav aria-label="Điều hướng chính"><NavLink href="/">Tìm việc</NavLink><NavLink href="/saved">Tin đã lưu</NavLink>
         <NavLink href="/cv">CV của tôi</NavLink><NavLink href="/matches">Việc phù hợp</NavLink><Account/></nav>
     </div></header>
-    <main>{children}</main>
+    <main id="main">{children}</main>
     <footer className="site-footer">
       <div className="site-footer-inner">
         <span>JobRadar VN · Việc làm IT cho thực tập sinh &amp; fresher tại Việt Nam</span>
