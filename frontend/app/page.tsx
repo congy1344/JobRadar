@@ -2,6 +2,7 @@ import Link from "next/link";
 import { IconFilter, IconSearch, IconSparkles, IconX } from "@/components/Icons";
 import JobCard from "@/components/JobCard";
 import NearMe from "@/components/NearMe";
+import SearchShortcut from "@/components/SearchShortcut";
 import WakeUpNotice from "@/components/WakeUpNotice";
 import { errorText, getFilterOptions, levels, searchJobs } from "@/lib/api";
 
@@ -80,6 +81,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
   }
 
   return <>
+    <SearchShortcut targetId="job-search-input"/>
     <div className="hero">
       <div className="hero-title-row">
         <h1>Tìm việc IT</h1>
@@ -91,7 +93,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
     </div>
     <aside className="glass ai-banner" aria-label="Tính năng AI so khớp CV">
       <div className="ai-banner-copy">
-        <span className="ai-badge"><IconSparkles size={14}/>AI · Gemini</span>
+        <span className="ai-badge"><IconSparkles size={14}/>Gemini AI</span>
         <div>
           <strong>So khớp CV &amp; phân tích kỹ năng còn thiếu bằng AI</strong>
           <p>Tải CV PDF để xếp hạng việc phù hợp nhất và nhận gợi ý chỉnh sửa CV cho từng vị trí.</p>
@@ -112,7 +114,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Par
         <form key={query.toString()} className="panel filters" action="/" method="get">
           <h2>Bộ lọc</h2>
           <div className="keyword-group">
-            <label>Từ khóa<input type="search" name="q" placeholder="Vị trí hoặc công ty" defaultValue={selectedQ}/></label>
+            <label>Từ khóa<span className="search-input-wrap"><input id="job-search-input" type="search" name="q" placeholder="Vị trí hoặc công ty" defaultValue={selectedQ}/><kbd className="search-kbd" aria-hidden="true">/</kbd></span></label>
             <div className="quick-tags" aria-label="Gợi ý kỹ năng phổ biến">
               {QUICK_TAGS.map(tag => <Link key={tag} href={tagLink(tag)}
                 aria-current={selectedQ.toLowerCase() === tag.toLowerCase() ? "true" : undefined}>{tag}</Link>)}

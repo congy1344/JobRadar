@@ -20,7 +20,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <main id="main">{children}</main>
     <footer className="site-footer">
       <div className="site-footer-inner">
-        <span>JobRadar VN · Việc làm IT cho thực tập sinh &amp; fresher tại Việt Nam</span>
+        <span><span className="site-footer-brand">JobRadar VN</span> — Việc làm IT cho thực tập sinh &amp; fresher tại Việt Nam</span>
         <div className="site-footer-links">
           <Link href="/">Tìm việc</Link>
           <Link href="/cv">CV của tôi</Link>
@@ -28,6 +28,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <Link href="/saved">Tin đã lưu</Link>
         </div>
       </div>
+      <p className="site-footer-wordmark" aria-hidden="true">JobRadar</p>
     </footer>
   </body></html>;
 }

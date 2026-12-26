@@ -25,7 +25,7 @@ export default function JobCard({ job, index }: { job: Job; index: number }) {
       <div className="row"><b className="salary">{salary(job)}</b>
         <span className="level" data-level={job.level ?? "UNKNOWN"}>{job.level || "Chưa rõ cấp bậc"}</span></div>
       <footer>
-        <span className="source-tag">{job.source}{job.employmentType ? ` · ${job.employmentType}` : ""}</span>
+        <span className="source-tag">{job.source}{job.employmentType ? ` / ${job.employmentType}` : ""}</span>
         <span className="meta-icon"><IconClock size={13}/>{date(job.postedAt)}</span>
       </footer>
     </div>
